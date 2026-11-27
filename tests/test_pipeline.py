@@ -487,6 +487,28 @@ def test_salary_forecast_learns_no_change(tmp_path):
     assert np.allclose(fc.salary_forecast, fc.salary_t, rtol=0.02)
 
 
+def test_playground_export_reproduces_projections(tmp_path):
+    """The dashboard playground recomputes Ridge projections in the browser from exported coefficients
+    and stat lines; that formula must give back the pipeline's projections."""
+    from moneyballml.export import _playground
+    from moneyballml.features import add_metrics
+    from moneyballml.serving import save_bundle
+    fake_files(tmp_path)
+    report, test, models = evaluate(build_panel(load(tmp_path)), return_model=True, grid=[dict(k=10, n_estimators=30, max_depth=2)])
+    save_bundle(tmp_path / "model.joblib", report, models)
+    pg = _playground(tmp_path, tmp_path, test)
+    assert len(pg["players"]) == len(test)
+    for r in test.itertuples():
+        e = pg["players"][f"{r.playerID}|{r.target_year}"]
+        y = pg["intercept"] + sum(c * (x - m) / s for c, x, m, s in zip(pg["coef"], e["x"], pg["mean"], pg["scale"]))
+        assert y == pytest.approx(r.pred, abs=1e-3)
+        # The exported raw stat line rebuilds the season's rate features (what the browser recomputes on edit).
+        m = add_metrics(pd.DataFrame([e["raw"]])).iloc[0]
+        for f in ("OBP", "SLG", "RC", "RC_per_PA", "BB_rate"):
+            assert m[f] == pytest.approx(e["x"][pg["features"].index(f)], abs=1e-5)
+        assert 1 <= e["k"] <= 3
+
+
 def test_optimizer_matches_brute_force():
     p = pd.DataFrame(dict(POS=["C"] * 4 + ["SS"] * 4, pred=[9, 7, 5, 2, 8, 6, 4, 1],
                           target_salary=[9, 6, 4, 1, 8, 5, 3, 1]))

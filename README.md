@@ -364,10 +364,26 @@ An interactive dashboard in `app/`, grouped into five sections:
 | Section | Tabs |
 |---|---|
 | **Overview** | Model results |
-| **Player intelligence** | Predictions, Players (with SHAP explanations and similar players), Compare, Insights (feature importance, aging curves, replacement levels) |
+| **Player intelligence** | Predictions, Players, Compare, **Playground** (edit a player's stats and watch the model respond), Insights (feature importance, aging curves, replacement levels) |
 | **Roster lab** | Roster builder (strategies incl. CVaR, value above replacement) |
 | **Simulation lab** | What-if (injuries, slumps, cap cuts), Trade simulator (hypothetical), History (relive 2011-2016 against the oracle) |
 | **Research** | Backtesting (per-season results, bootstrap, model comparison, ablation, calibration by group, strategy tests) |
+
+Interactive features:
+- **Model playground.** Pick a hitter and drag sliders for last season's games, at-bats, hits, doubles, triples,
+  home runs, walks, strikeouts, stolen bases, runs, RBI and age. The projection and its exact SHAP explanation
+  update as you drag, with the original contributions shown as outlines. This is the real Ridge model running in
+  the browser: `export.py` ships its coefficients and each hitter's stat line, the page rebuilds the 55 features with
+  the same formulas as `features.py`, and a test checks the result matches the pipeline (in the browser it matches
+  for all 794 hitters). The 80% range comes from boosted models that run only in Python, so it is not recomputed for
+  edited stats.
+- **Find any player from anywhere.** A search box in the header (press `/`) and every player name, chart dot and
+  lineup row open the same side panel: projection, range, actual result, value above replacement, explanation,
+  similar players, and buttons to open the player in the playground or add him to Compare.
+- **Motion that shows change.** *Play seasons* draws the 2011-2016 backtest one season at a time with a running
+  score against Marcel; *Play budgets* sweeps the roster builder's cap, marking players who join and leave, with
+  the totals counting to their new values; *Play 2011-2016* steps the History tab through the seasons. Motion is
+  turned off for people whose system asks for reduced motion.
 
     python -m moneyballml.export              # writes app/data.js from results/ (no retraining)
     python -m http.server 8765 --directory app
@@ -382,7 +398,7 @@ Download the Lahman Baseball Database (comma-delimited) from https://sabr.org/la
 `Batting.csv`, `People.csv`, `Salaries.csv` and `Fielding.csv` into `data/`.
 
     pip install -r requirements.txt                                # exact versions behind the numbers above (Python 3.12)
-    python -m pytest -q                                            # 31 tests on generated fake data
+    python -m pytest -q                                            # 32 tests on generated fake data
     python -m moneyballml.run --data data                          # holdout model, ranges, SHAP, insights, model bundle (~8 min)
     python -m moneyballml.backtest --data data                     # rolling 2011-2016 backtest, bootstrap, ablation (~20 min)
     python -m moneyballml.compare --data data                      # seven-model comparison (~10 min, after backtest)

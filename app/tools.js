@@ -47,6 +47,11 @@
   attachSuggest($("#cmpSearch"), $("#cmpSuggest"), () => pool(cmp.year).filter((p) => !cmp.ids.includes(p.id)), (p) => {
     cmp.ids = cmp.ids.concat(p.id).slice(-4); renderCompare();
   });
+  MB.compareAdd = (id, year) => {
+    cmp.year = year; $("#cmpSeason").value = String(year);
+    cmp.ids = cmp.ids.filter((x) => players.some((p) => p.id === x && p.year === year));
+    if (!cmp.ids.includes(id)) cmp.ids = cmp.ids.concat(id).slice(-4);
+  };
   function renderCompare() {
     const list = cmp.ids.map((id) => players.find((p) => p.id === id && p.year === cmp.year)).filter(Boolean);
     $("#cmpChips").innerHTML = list.map((p) => '<span class="chip">' + esc(p.name) + '<button type="button" aria-label="Remove ' + esc(p.name) + '" data-id="' + esc(p.id) + '">×</button></span>').join("");
@@ -68,7 +73,7 @@
       if (p.marcel != null) el("line", { x1: x(p.marcel), x2: x(p.marcel), y1: y - 10, y2: y + 10, stroke: "var(--s2)", "stroke-width": 2 }, svg);
       el("circle", { cx: x(p.pred), cy: y, r: 6, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
       if (p.actual != null) el("circle", { cx: x(p.actual), cy: y, r: 5, fill: "none", stroke: "var(--ink)", "stroke-width": 2 }, svg);
-      const hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+      const hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent", "data-player": p.id + "|" + p.year }, svg);
       hit.addEventListener("mousemove", (e) => showTip(e, p.name, [["Prediction", fmt1(p.pred)], ["80% range", fmt1(p.lo) + " – " + fmt1(p.hi)], ["Marcel", fmt1(p.marcel)], ["Actual", fmt1(p.actual)]]));
       hit.addEventListener("mouseleave", hideTip);
     });
@@ -139,7 +144,7 @@
     const ids = new Set((compareTo || []).map((p) => p.id));
     const rows = picks.slice().sort(byPos).map((p) => {
       const cls = compareTo && !ids.has(p.id) ? " class='in'" : "";
-      return "<tr" + cls + "><td><span class='pos'>" + p.pos + "</span></td><td>" + esc(p.name) + "</td><td class='num'>" + money(p.salary) + "</td><td class='num'>" + fmt1(p.pred) + "</td><td class='num'>" + fmt1(valueOf(p)) + "</td></tr>";
+      return "<tr" + cls + " data-player='" + esc(p.id + "|" + p.year) + "'><td><span class='pos'>" + p.pos + "</span></td><td>" + esc(p.name) + "</td><td class='num'>" + money(p.salary) + "</td><td class='num'>" + fmt1(p.pred) + "</td><td class='num'>" + fmt1(valueOf(p)) + "</td></tr>";
     });
     return "<thead><tr><th>Pos</th><th>Player</th><th class='num'>Salary</th><th class='num'>Projected</th><th class='num'>In scenario</th></tr></thead><tbody>" + rows.join("") + "</tbody>";
   }
@@ -221,13 +226,13 @@
       .filter((x) => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 12);
     $("#trCands").innerHTML = cands.length
       ? tableHTML([["Player"], ["Salary", 1], ["Projected", 1], ["80% range", 1], ["Team RC change", 1], ["Team floor change", 1], ["Net payroll change", 1], ["RC per extra $1M", 1], ["What happened", 1]],
-        cands.map(({ c, d, dlo, net, da }) => [esc(c.name), money(c.salary), fmt1(c.pred), fmt1(c.lo) + "–" + fmt1(c.hi),
+        cands.map(({ c, d, dlo, net, da }) => ["<span class='plink' data-player='" + esc(c.id + "|" + c.year) + "'>" + esc(c.name) + "</span>", money(c.salary), fmt1(c.pred), fmt1(c.lo) + "–" + fmt1(c.hi),
           "<span class='up'>" + signed(d) + "</span> → " + fmt1(teamPred + d), signed(dlo), (net >= 0 ? "+" : "−") + money(Math.abs(net)),
           net > 0 ? (d / (net / 1e6)).toFixed(1) : "free", da == null ? "–" : "<span class='" + (da >= 0 ? "up" : "down") + "'>" + signed(da) + "</span>"]))
       : "<tbody><tr><td class='empty'>No affordable player at " + tr.pos + " projects better than " + esc(out.name) + ". Add money or free his salary.</td></tr></tbody>";
     const rr = ro.picks.slice().sort((a, b) => (a.var_per_m ?? 1e9) - (b.var_per_m ?? 1e9));
     $("#trRoster").innerHTML = tableHTML([["Pos"], ["Player"], ["Salary", 1], ["Projected", 1], ["Above replacement", 1], ["Value per $1M", 1], [""]],
-      rr.map((p, i) => ["<span class='pos'>" + p.pos + "</span>", esc(p.name), money(p.salary), fmt1(p.pred), signed(p.var),
+      rr.map((p, i) => ["<span class='pos'>" + p.pos + "</span>", "<span class='plink' data-player='" + esc(p.id + "|" + p.year) + "'>" + esc(p.name) + "</span>", money(p.salary), fmt1(p.pred), signed(p.var),
         p.var_per_m == null ? "–" : p.var_per_m.toFixed(1), i < 2 ? "<span class='chip'>trade candidate</span>" : ""]));
     void teamLo;
   }
@@ -253,8 +258,12 @@
   }
   const hpool = (year) => H.filter((p) => p.year === year && p.salary != null && p.actual != null);
   function histTable(picks, col) {
-    return tableHTML([["Pos"], ["Player"], ["Salary", 1], ["Predicted", 1], ["Actual", 1]],
+    const known = new Set(players.map((p) => p.id + "|" + p.year));
+    const html = tableHTML([["Pos"], ["Player"], ["Salary", 1], ["Predicted", 1], ["Actual", 1]],
       picks.slice().sort(byPos).map((p) => ["<span class='pos'>" + p.pos + "</span>", esc(p.name), money(p.salary), fmt1(p[col]), fmt1(p.actual)]));
+    const keys = picks.slice().sort(byPos).map((p) => (known.has(p.id + "|" + p.year) ? p.id + "|" + p.year : ""));
+    let i = 0;
+    return html.replace(/<tr>(?=<td>)/g, () => { const k = keys[i++]; return k ? "<tr data-player='" + esc(k) + "'>" : "<tr>"; });
   }
   function renderHistory() {
     if (!H) return;

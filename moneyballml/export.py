@@ -46,6 +46,35 @@ def _history(data_dir, res, people, games):
     return rows
 
 
+def _playground(data_dir, res, pred):
+    """The primary Ridge model and each held-out player's season-t stat line, so the dashboard can
+    recompute projections and their exact SHAP explanations in the browser as stats are edited."""
+    import joblib
+    from .data import COUNTS, load
+    from .features import build_panel, feature_columns
+    mfile = res / "model.joblib"
+    if not mfile.exists():
+        return None
+    b = joblib.load(mfile)
+    pipe, cols = b["ridge"], b["ridge_features"]
+    if cols != feature_columns():
+        return None
+    raw = load(data_dir)
+    first = raw.groupby("playerID").yearID.min()
+    panel = build_panel(raw)
+    keys = set(zip(pred.playerID, pred.target_year))
+    panel = panel[[k in keys for k in zip(panel.playerID, panel.target_year)]]
+    rows = {}
+    for d in panel.to_dict("records"):  # not itertuples: it renames columns such as "2B"
+        rows[f"{d['playerID']}|{int(d['target_year'])}"] = dict(
+            x=[round(float(d[c]), 6) for c in cols],
+            raw={c: int(d[c]) for c in COUNTS},
+            k=int(min(3, d["yearID"] - first[d["playerID"]] + 1)))  # seasons in the 3-season average window
+    return dict(features=cols, mean=[float(v) for v in pipe[0].mean_], scale=[float(v) for v in pipe[0].scale_],
+                coef=[float(v) for v in pipe[-1].coef_], intercept=float(pipe[-1].intercept_),
+                alpha=float(pipe[-1].alpha), players=rows)
+
+
 def build(data_dir, results_dir):
     res = Path(results_dir)
     metrics = json.loads((res / "metrics.json").read_text())
@@ -101,6 +130,7 @@ def build(data_dir, results_dir):
         rolling = {k: r[k] for k in ("summary", "season_wins", "budgets", "salary_coverage", "scenarios", "cvar_alpha")}
 
     history = _history(data_dir, res, people, games)
+    playground = _playground(data_dir, res, pred)
     an = res / "analysis.json"  # from moneyballml.analysis; optional
     analysis = json.loads(an.read_text()) if an.exists() else None
     bt = res / "backtest.json"  # from moneyballml.backtest; optional
@@ -108,7 +138,7 @@ def build(data_dir, results_dir):
                 strategies=[k for k in STRATEGIES if all(k in r for r in rosters)],
                 strategy_summary=strategy_summary, strategy_info=strategy_info,
                 models=json.loads(models_file.read_text()) if models_file.exists() else None,
-                strategies_rolling=rolling, history=history, analysis=analysis,
+                strategies_rolling=rolling, history=history, analysis=analysis, playground=playground,
                 backtest=json.loads(bt.read_text()) if bt.exists() else None, insights=insights)
 
 
