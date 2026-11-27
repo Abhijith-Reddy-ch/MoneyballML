@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoneyballML</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --neg: #e34948; --neutral: #b4b2a9;
+  --good: #006300; --bad: #d03b3b;
+  --accent-wash: rgba(42,120,214,0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --neg: #e66767; --neutral: #5a5955;
+    --good: #0ca30c; --bad: #e66767;
+    --accent-wash: rgba(57,135,229,0.16);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --neg: #e66767; --neutral: #5a5955;
+  --good: #0ca30c; --bad: #e66767;
+  --accent-wash: rgba(57,135,229,0.16);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px 64px; }
+header { padding: 32px 0 8px; display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 4px 0 0; }
+nav { display: flex; gap: 4px; margin: 20px 0 24px; border-bottom: 1px solid var(--grid); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+nav button {
+  background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2);
+  font: inherit; padding: 10px 14px; cursor: pointer; white-space: nowrap; margin-bottom: -1px;
+}
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--s1); font-weight: 600; }
+nav button:hover { color: var(--ink); }
+.theme { background: var(--surface); border: 1px solid var(--border); color: var(--ink-2); border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.card h2 { margin: 0 0 4px; font-size: 16px; }
+.card .note { color: var(--ink-2); margin: 0 0 16px; font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
+.tile .hint { color: var(--muted); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--surface-2); border-radius: 999px; padding: 2px 10px; font-size: 13px; color: var(--ink-2); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+.controls label { color: var(--ink-2); font-size: 14px; display: flex; gap: 6px; align-items: center; }
+select, input[type="search"] {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
+  border-radius: 8px; padding: 6px 10px;
+}
+input[type="search"] { min-width: 220px; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; background: var(--surface); color: var(--ink-2); border: 0; padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.chart { width: 100%; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .lbl { fill: var(--ink-2); font-size: 13px; }
+.chart .lbl-strong { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+#tip {
+  position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12); opacity: 0; transition: opacity .08s; max-width: 260px;
+}
+#tip b { display: block; margin-bottom: 2px; }
+#tip .row { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); }
+#tip .row span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 500; font-size: 13px; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--ink); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.pos { display: inline-block; min-width: 30px; text-align: center; background: var(--surface-2); border-radius: 6px; padding: 0 6px; font-size: 12px; color: var(--ink-2); }
+.up { color: var(--good); } .down { color: var(--bad); }
+.slider-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.slider-row input[type="range"] { flex: 1; min-width: 200px; accent-color: var(--s1); }
+.budget { font-size: 28px; font-weight: 600; min-width: 120px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid2 > * { min-width: 0; }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+.muted { color: var(--muted); }
+.callout { border-left: 3px solid var(--s1); padding: 4px 0 4px 12px; color: var(--ink-2); margin: 0; }
+footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+h3 { font-size: 14px; margin: 8px 0 4px; }
+.detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#ptable tbody tr { cursor: pointer; }
+.search-wrap { position: relative; }
+.suggest { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); max-height: 280px; overflow-y: auto; }
+.suggest button { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; color: var(--ink); padding: 6px 10px; cursor: pointer; }
+.suggest button:hover, .suggest button:focus { background: var(--accent-wash); }
+.chip button { background: none; border: 0; color: var(--ink-2); cursor: pointer; font: inherit; padding: 0 0 0 6px; }
+.scenario { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+.scenario input[type="number"] { width: 70px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 4px 8px; }
+tr.out td { text-decoration: line-through; color: var(--muted); }
+tr.in td:first-child::before { content: "+ "; color: var(--good); font-weight: 600; }
+#ptable tbody tr:hover, #ptable tbody tr.sel { background: var(--accent-wash); }
+.chart .neg { fill: var(--neg); }
+.chart .pos-bar { fill: var(--s1); }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>MoneyballML</h1>
+      <p class="sub">Predicting a hitter's next-season Runs Created, and building a roster under a salary cap. MLB 2007&ndash;2016.</p>
+    </div>
+    <button class="theme" id="themeBtn" type="button">Theme: auto</button>
+  </header>
+
+  <nav role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">Model results</button>
+    <button role="tab" data-tab="predictions" aria-selected="false">Predictions</button>
+    <button role="tab" data-tab="roster" aria-selected="false">Roster builder</button>
+    <button role="tab" data-tab="players" aria-selected="false">Players</button>
+    <button role="tab" data-tab="compare" aria-selected="false">Compare</button>
+    <button role="tab" data-tab="whatif" aria-selected="false">What-if</button>
+    <button role="tab" data-tab="trades" aria-selected="false">Trade simulator</button>
+    <button role="tab" data-tab="history" aria-selected="false">History</button>
+    <button role="tab" data-tab="insights" aria-selected="false">Insights</button>
+    <button role="tab" data-tab="backtest" aria-selected="false">Backtesting</button>
+  </nav>
+
+  <div id="missing" class="card" hidden>
+    <h2>No data yet</h2>
+    <p class="note">Run the pipeline and the export, then reload this page:</p>
+    <pre>python -m moneyballml.run --data data
+python -m moneyballml.export</pre>
+  </div>
+
+  <!-- Overview -->
+  <section id="overview">
+    <div class="tiles" id="kpis"></div>
+    <div class="card">
+      <h2>Test error by model</h2>
+      <p class="note" id="rmseNote"></p>
+      <div class="chart" id="rmseChart"></div>
+    </div>
+    <div class="card">
+      <h2>What this shows</h2>
+      <p class="callout" id="takeaway"></p>
+    </div>
+    <div class="card">
+      <h2>Features kept by recursive feature elimination</h2>
+      <p class="note"><span id="tuned"></span> lag1 = last season, avg3 = three-season average. <code>games_missed</code> is a playing-time proxy, not injury data.</p>
+      <div class="chips" id="features"></div>
+    </div>
+  </section>
+
+  <!-- Predictions -->
+  <section id="predictions" hidden>
+    <div class="card">
+      <h2>Predicted vs actual Runs Created</h2>
+      <p class="note">Each dot is one hitter in a held-out season. Dots on the diagonal were predicted exactly.</p>
+      <div class="controls">
+        <div class="seg" id="modelSeg">
+          <button type="button" data-v="pred" aria-pressed="true">Ridge (primary)</button>
+          <button type="button" data-v="boost" aria-pressed="false">Boosting</button>
+          <button type="button" data-v="marcel" aria-pressed="false">Marcel</button>
+          <button type="button" data-v="trad" aria-pressed="false">Traditional stats</button>
+        </div>
+        <label>Season <select id="seasonSel"></select></label>
+        <label>Position <select id="posSel"></select></label>
+        <label id="rangeLbl"><input type="checkbox" id="showRange"> Show 80% ranges</label>
+        <span class="muted" id="scatterStat"></span>
+      </div>
+      <div class="chart" id="scatter"></div>
+    </div>
+  </section>
+
+  <!-- Roster -->
+  <section id="roster" hidden>
+    <div class="card">
+      <h2 id="rosterTitle">Best roster under a salary cap</h2>
+      <p class="note">An integer program picks 1 C, 1B, 2B, 3B, SS and 3 OF within the budget. Cost is each player's actual salary that season. The strategy sets what it maximises.</p>
+      <div class="controls">
+        <div class="seg" id="stratSeg">
+          <button type="button" data-v="expected" aria-pressed="true">Expected runs</button>
+          <button type="button" data-v="balanced" aria-pressed="false">Balanced</button>
+          <button type="button" data-v="cautious" aria-pressed="false">Protect the floor</button>
+          <button type="button" data-v="mean_cvar" aria-pressed="false">Mean + CVaR</button>
+          <button type="button" data-v="cvar" aria-pressed="false">CVaR</button>
+        </div>
+        <span class="muted" id="stratNote"></span>
+      </div>
+      <div class="slider-row">
+        <div class="budget" id="budgetVal"></div>
+        <input type="range" id="budget" min="0" step="1" aria-label="Salary budget">
+      </div>
+    </div>
+    <div class="tiles" id="rosterKpis"></div>
+    <div class="card">
+      <h2>Lineup</h2>
+      <div class="table-wrap"><table id="lineup"></table></div>
+    </div>
+    <div class="card">
+      <h2>Actual Runs Created by budget</h2>
+      <p class="note">What each roster really produced in <span class="rs"></span>, by how its players were picked.</p>
+      <div class="legend" id="budgetLegend"></div>
+      <div class="chart" id="budgetChart"></div>
+    </div>
+    <div class="card">
+      <h2>Backtest across all budgets</h2>
+      <p class="note" id="stratTableNote">Every budget from $5M to $100M in $2.5M steps. "Below floor" counts roster spots where the player finished under the model's 10th-percentile prediction.</p>
+      <div class="controls" id="stratSeasonRow" hidden><label>Season <select id="stratSeason"></select></label></div>
+      <div class="table-wrap"><table id="stratTable"></table></div>
+    </div>
+  </section>
+
+  <!-- Players -->
+  <section id="players" hidden>
+    <div class="card" id="detail" hidden>
+      <div class="detail-head">
+        <div><h2 id="dName"></h2><p class="note" id="dMeta"></p></div>
+        <button type="button" class="theme" id="dClose">Close</button>
+      </div>
+      <div class="tiles" id="dTiles"></div>
+      <div class="grid2">
+        <div>
+          <h3>Why the model predicts this</h3>
+          <p class="note" id="dShapNote"></p>
+          <div class="chart" id="dShap"></div>
+        </div>
+        <div>
+          <h3>Most similar earlier players</h3>
+          <p class="note">Nearest player-seasons before this one on age, OBP, ISO, walk and strikeout rates, BABIP and recent trend. What they did next is a reference point, not a forecast.</p>
+          <div class="table-wrap"><table id="dSim"></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Player predictions</h2>
+      <p class="note">Click a player for an explanation and similar players. <b>Above repl.</b> = predicted Runs Created above a replacement-level player at the same position; <b>Value / $1M</b> divides that by salary. <b>Edge / $1M</b> = (model &minus; traditional prediction) &divide; salary in millions.</p>
+      <div class="controls">
+        <input type="search" id="search" placeholder="Search player" aria-label="Search player">
+        <label>Season <select id="pSeason"></select></label>
+        <label>Position <select id="pPos"></select></label>
+        <span class="muted" id="pCount"></span>
+      </div>
+      <div class="table-wrap"><table id="ptable"></table></div>
+    </div>
+  </section>
+
+  <!-- Compare -->
+  <section id="compare" hidden>
+    <div class="card">
+      <h2>Compare players</h2>
+      <p class="note">Pick up to four hitters from the same season to see their projections, ranges, cost and value side by side.</p>
+      <div class="controls">
+        <label>Season <select id="cmpSeason"></select></label>
+        <div class="search-wrap"><input type="search" id="cmpSearch" placeholder="Add a player" aria-label="Add a player to compare" autocomplete="off"><div class="suggest" id="cmpSuggest" hidden></div></div>
+        <div class="chips" id="cmpChips"></div>
+      </div>
+      <div class="legend"><span style="--c: var(--s1)">Prediction, with 80% range</span><span style="--c: var(--s2)">Marcel</span><span style="--c: var(--ink)">Actual</span></div>
+      <div class="chart" id="cmpChart"></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap"><table id="cmpTable"></table></div>
+      <p class="note" id="cmpNote"></p>
+    </div>
+  </section>
+
+  <!-- What-if -->
+  <section id="whatif" hidden>
+    <div class="card">
+      <h2>What-if simulator</h2>
+      <p class="note">Build the best roster for a budget, then test it against injuries, slumps or a smaller cap. See what the scenario does to the roster you picked, and what you would pick if you had known in advance.</p>
+      <div class="controls">
+        <label>Season <select id="wiSeason"></select></label>
+        <label>Budget <select id="wiBudget"></select></label>
+        <label>Cap change <select id="wiCap"></select></label>
+      </div>
+      <div class="controls" id="wiPresets"></div>
+      <div id="wiScenarios"></div>
+      <div class="controls">
+        <div class="search-wrap"><input type="search" id="wiSearch" placeholder="Add a player to the scenario" aria-label="Add a player to the scenario" autocomplete="off"><div class="suggest" id="wiSuggest" hidden></div></div>
+        <button type="button" class="theme" id="wiClear">Clear scenario</button>
+      </div>
+      <p class="note" id="wiAssume"></p>
+    </div>
+    <div class="tiles" id="wiTiles"></div>
+    <div class="grid2">
+      <div class="card"><h2>The roster you picked</h2><p class="note" id="wiBaseNote"></p><div class="table-wrap"><table id="wiBase"></table></div></div>
+      <div class="card"><h2>Re-optimised for the scenario</h2><p class="note" id="wiNewNote"></p><div class="table-wrap"><table id="wiNew"></table></div></div>
+    </div>
+  </section>
+
+  <!-- Trade simulator -->
+  <section id="trades" hidden>
+    <div class="card">
+      <h2>Trade and acquisition simulator</h2>
+      <p class="callout">Hypothetical scenarios only. Costs are each player's actual salary for the season; there is no contract, trade-market or other-team data, so this shows what the numbers say a swap is worth, not whether it could happen.</p>
+      <div class="controls" style="margin-top:12px">
+        <label>Season <select id="trSeason"></select></label>
+        <label>Starting payroll <select id="trBudget"></select></label>
+        <label>Upgrade position <select id="trPos"></select></label>
+        <label>Outgoing player <select id="trOut"></select></label>
+        <label>Extra money <select id="trExtra"></select></label>
+        <label>Outgoing salary <select id="trFree"><option value="1">is freed (traded away)</option><option value="0">is still owed (benched)</option></select></label>
+      </div>
+      <p class="note" id="trNote"></p>
+    </div>
+    <div class="card">
+      <h2>Best options</h2>
+      <p class="note">Candidates at the position who fit the money available, ranked by the change in projected team Runs Created. "What happened" is the actual result, for checking the simulator against reality.</p>
+      <div class="table-wrap"><table id="trCands"></table></div>
+    </div>
+    <div class="card">
+      <h2>Current roster: who could be traded?</h2>
+      <p class="note">Value per $1M = projected Runs Created above a replacement player at the same position, per million of salary. Low value per dollar marks the players a trade would most likely improve on.</p>
+      <div class="table-wrap"><table id="trRoster"></table></div>
+    </div>
+  </section>
+
+  <!-- History -->
+  <section id="history" hidden>
+    <div id="hiMissing" class="card" hidden><h2>No history yet</h2><p class="note">Run <code>python -m moneyballml.backtest</code> and <code>python -m moneyballml.export</code>, then reload.</p></div>
+    <div id="hiBody">
+      <div class="card">
+        <h2>Historical season simulator</h2>
+        <p class="note">Go back to a season and build the roster the system would have built then, using predictions from models trained only on earlier seasons. Then see what actually happened, and how close it came to the best roster anyone could have picked with hindsight.</p>
+        <p class="note">These predictions come from the six-season backtest, where each season's models train on every earlier season. For 2016 that includes 2015, so numbers differ slightly from the other tabs, whose models train on seasons up to 2014.</p>
+        <div class="controls">
+          <label>Season <select id="hiSeason"></select></label>
+          <label>Budget <select id="hiBudget"></select></label>
+          <div class="seg" id="hiPick"></div>
+        </div>
+      </div>
+      <div class="tiles" id="hiTiles"></div>
+      <div class="grid2">
+        <div class="card"><h2>Roster picked at the time</h2><div class="table-wrap"><table id="hiRoster"></table></div></div>
+        <div class="card"><h2>Best roster in hindsight</h2><p class="note">Maximises the runs players actually produced, under the same budget. No method could know this in advance; it shows the ceiling.</p><div class="table-wrap"><table id="hiBest"></table></div></div>
+      </div>
+      <div class="card">
+        <h2>Every budget this season</h2>
+        <p class="note" id="hiChartNote">Actual Runs Created of each method's roster, and the hindsight best.</p>
+        <div class="legend" id="hiLegend"></div>
+        <div class="chart" id="hiChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Insights -->
+  <section id="insights" hidden>
+    <div id="inMissing" class="card" hidden>
+      <h2>No insights yet</h2>
+      <p class="note">Run <code>python -m moneyballml.run</code> and <code>python -m moneyballml.export</code>, then reload.</p>
+    </div>
+    <div id="inBody">
+      <div class="card">
+        <h2>What drives the predictions</h2>
+        <p class="note" id="impNote"></p>
+        <div class="chart" id="impChart"></div>
+      </div>
+      <div class="card">
+        <h2>Aging curves</h2>
+        <p class="note">Average change in Runs Created per 600 plate appearances from one season to the next, chained by age and shown relative to each group's peak. Delta method, weighted by playing time, 2007&ndash;2016. Players who decline and leave the league have no next season, so late-career decline is understated.</p>
+        <div class="legend" id="ageLegend"></div>
+        <div class="chart" id="ageChart"></div>
+        <p class="note" id="ageNote"></p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Replacement level by position</h2>
+          <p class="note">Average predicted Runs Created of the players just below the league's starters at each position (ranks 31&ndash;45; 91&ndash;135 in the outfield). Value above replacement is measured from here.</p>
+          <div class="table-wrap"><table id="replTable"></table></div>
+        </div>
+        <div class="card">
+          <h2>Do similar players predict well?</h2>
+          <p class="callout" id="simNote"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Backtesting -->
+  <section id="backtest" hidden>
+    <div id="btMissing" class="card" hidden>
+      <h2>No backtest yet</h2>
+      <p class="note">Run <code>python -m moneyballml.backtest</code>, then <code>python -m moneyballml.export</code>, and reload.</p>
+    </div>
+    <div id="btBody">
+      <div class="card">
+        <h2>Error by test season</h2>
+        <p class="note">Rolling origin: each season is predicted by models trained and tuned only on earlier seasons. Lower is better.</p>
+        <div class="legend"><span style="--c: var(--s1)" id="btPrimaryLegend">Primary model</span><span style="--c: var(--s2)">Marcel</span><span style="--c: var(--s3)">Linear, traditional stats</span></div>
+        <div class="chart" id="seasonChart"></div>
+        <div class="table-wrap"><table id="seasonTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>Is the edge real?</h2>
+        <p class="note">Paired bootstrap over players, pooled across all test seasons. The range is a 95% confidence interval for how much lower the primary model's RMSE is.</p>
+        <div class="table-wrap"><table id="bootTable"></table></div>
+      </div>
+      <div class="card" id="modelsCard" hidden>
+        <h2>Which model to trust</h2>
+        <p class="note">All models on the same rolling seasons and the same hitters. Settings are tuned inside the training seasons; the ensembles are fixed equal-weight averages. The 95% interval is for how much worse each model is than the best (paired bootstrap over players): if it includes zero, the two can't be told apart.</p>
+        <div class="table-wrap"><table id="modelsTable"></table></div>
+        <p class="callout" id="modelsNote"></p>
+      </div>
+      <div class="card" id="rollCard" hidden>
+        <h2>Roster strategies over six seasons</h2>
+        <p class="note" id="rollNote"></p>
+        <div class="table-wrap"><table id="rollTable"></table></div>
+        <h3>Gap to expected-runs picks, by season</h3>
+        <p class="note">Mean actual Runs Created of each strategy's rosters minus the expected-runs rosters, averaged over that season's budgets. Positive means the strategy did better.</p>
+        <div class="table-wrap"><table id="rollGaps"></table></div>
+        <p class="callout" id="rollTake"></p>
+      </div>
+      <div class="card">
+        <h2>Which features matter</h2>
+        <p class="note">The same rolling seasons, adding feature groups one step at a time. No feature selection or tuning, so only the features change. Every set except E1 includes plate appearances, because the target is a season total.</p>
+        <div class="table-wrap"><table id="ablTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>Are the 80% ranges honest?</h2>
+        <p class="note">Share of actual results inside each player's calibrated range, by group. The target is 80%, with 10% below and 10% above.</p>
+        <div class="table-wrap"><table id="covTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>Who the model covers</h2>
+        <p class="note" id="popNote"></p>
+        <div class="table-wrap"><table id="coldTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script src="data.js"></script>
+<script src="optimizer.js"></script>
+<script>
+(function () {
+  "use strict";
+  const D = window.MONEYBALL;
+  const $ = (s) => document.querySelector(s);
+  const NS = "http://www.w3.org/2000/svg";
+
+  // ---------- theme ----------
+  const themes = ["auto", "light", "dark"];
+  let theme = "auto";
+  try { theme = localStorage.getItem("mbml-theme") || "auto"; } catch (e) {}
+  const themeBtn = $("#themeBtn");
+  function applyTheme() {
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+    themeBtn.textContent = "Theme: " + theme;
+  }
+  if (themeBtn) { // absent in the hosted copy, where the viewer controls the theme
+    themeBtn.addEventListener("click", () => {
+      theme = themes[(themes.indexOf(theme) + 1) % 3];
+      try { localStorage.setItem("mbml-theme", theme); } catch (e) {}
+      applyTheme(); renderAll();
+    });
+    applyTheme();
+  }
+
+  if (!D) {
+    $("#missing").hidden = false;
+    document.querySelectorAll("section, nav").forEach((el) => (el.hidden = true));
+    return;
+  }
+
+  // ---------- helpers ----------
+  const fmt1 = (x) => (x == null ? "–" : x.toFixed(1));
+  const money = (x) => (x == null ? "–" : x >= 1e6 ? "$" + (x / 1e6).toFixed(x >= 1e7 ? 1 : 2) + "M" : "$" + Math.round(x / 1e3) + "K");
+  const el = (tag, attrs, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const txt = (s, attrs, parent) => { const t = el("text", attrs, parent); t.textContent = s; return t; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const tip = $("#tip");
+  const PRIMARY = (D && D.metrics && D.metrics.primary) || "boosted + RFE";
+  const BT_PRIMARY = D && D.backtest && D.backtest.pooled_rmse && "Ridge" in D.backtest.pooled_rmse ? "Ridge" : "boosted + RFE";
+  function showTip(evt, title, rows) {
+    tip.innerHTML = "<b>" + esc(title) + "</b>" + rows.map((r) => '<div class="row"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>").join("");
+    const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    if (x + w > innerWidth - 8) x = evt.clientX - w - pad;
+    if (y + h > innerHeight - 8) y = evt.clientY - h - pad;
+    tip.style.left = x + "px"; tip.style.top = y + "px"; tip.style.opacity = 1;
+  }
+  const hideTip = () => (tip.style.opacity = 0);
+  function niceTicks(lo, hi, n) {
+    const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) || 10 * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+    return out;
+  }
+  const M = D.metrics;
+  const players = D.players.map((p) => Object.assign({}, p, {
+    edge: p.salary ? (p.pred - p.trad) / (p.salary / 1e6) : null,
+  }));
+  const byId = {};
+  players.filter((p) => p.year === D.roster_season).forEach((p) => (byId[p.id] = p));
+  const seasons = M.test_seasons;
+  const POS = ["C", "1B", "2B", "3B", "SS", "OF"];
+
+  // ---------- tabs ----------
+  let tab = "overview";
+  try { const h = location.hash.slice(1); if (["overview", "predictions", "roster", "players", "compare", "whatif", "trades", "history", "insights", "backtest"].includes(h)) tab = h; } catch (e) {}
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+    document.querySelectorAll("section").forEach((s) => (s.hidden = s.id !== t));
+    try { history.replaceState(null, "", "#" + t); } catch (e) {}
+    renderAll();
+  }
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+  addEventListener("hashchange", () => {
+    const h = location.hash.slice(1);
+    if (h !== tab && ["overview", "predictions", "roster", "players", "compare", "whatif", "trades", "history", "insights", "backtest"].includes(h)) setTab(h);
+  });
+
+  // ---------- overview ----------
+  function renderOverview() {
+    const r = M.test_rmse, g = M.rmse_reduction_pct, P = PRIMARY;
+    const best = Object.keys(r).reduce((a, b) => (r[a] <= r[b] ? a : b));
+    const iv = M.interval || {};
+    $("#kpis").innerHTML = [
+      ["Error reduction vs Marcel", g.Marcel == null ? "–" : g.Marcel.toFixed(1) + "%", "Against the standard public projection system"],
+      ["Error reduction vs traditional stats", g["linear, traditional stats"].toFixed(1) + "%", "Against linear regression on AVG, HR, RBI, R, SB"],
+      [P + " model test RMSE", r[P].toFixed(2), M.test_rows.toLocaleString() + " hitters in " + seasons.join(" & ") + ", trained on " + M.train_rows.toLocaleString()],
+      ["80% range coverage", iv.coverage_pct == null ? "–" : iv.coverage_pct.toFixed(0) + "%",
+        iv.coverage_pct == null ? "" : "of actual results fell inside the predicted range (target 80%" +
+          (iv.uncalibrated ? "; " + iv.uncalibrated.coverage_pct.toFixed(0) + "% before calibration" : "") + ")"],
+    ].map((t) => '<div class="tile"><div class="label">' + t[0] + '</div><div class="value">' + t[1] + '</div><div class="hint">' + t[2] + "</div></div>").join("");
+    $("#rmseNote").textContent = "Root mean squared error on the held-out seasons " + seasons.join(" and ") + ". Lower is better.";
+
+    const names = Object.keys(r).sort((a, b) => r[a] - r[b]);
+    const box = $("#rmseChart"); box.innerHTML = "";
+    const W = Math.max(box.clientWidth, 320), rowH = 40, left = Math.min(200, W * 0.38), right = 56, top = 4;
+    const H = top + names.length * rowH + 24;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Test RMSE by model" }, box);
+    const max = Math.ceil(Math.max(...names.map((n) => r[n])) / 5) * 5;
+    const x = (v) => left + (v / max) * (W - left - right);
+    niceTicks(0, max, 5).forEach((t) => {
+      el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 24, stroke: "var(--grid)" }, svg);
+      txt(t, { x: x(t), y: H - 6, "text-anchor": "middle" }, svg);
+    });
+    names.forEach((n, i) => {
+      const y = top + i * rowH + rowH / 2, isB = n === P, bh = 20;
+      txt(n, { x: left - 12, y: y + 4, "text-anchor": "end", class: isB ? "lbl-strong" : "lbl" }, svg);
+      const w = x(r[n]) - left;
+      el("path", { d: `M${left},${y - bh / 2}h${w - 4}a4,4 0 0 1 4,4v${bh - 8}a4,4 0 0 1 -4,4h${-(w - 4)}z`, fill: isB ? "var(--s1)" : "var(--neutral)" }, svg);
+      txt(r[n].toFixed(2), { x: x(r[n]) + 8, y: y + 4, class: "lbl" }, svg);
+      const hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", (e) => showTip(e, n, [["Test RMSE", r[n].toFixed(2)]].concat(isB ? [] : [[P + " is better by", g[n].toFixed(1) + "%"]])));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+    el("line", { x1: left, x2: left, y1: top, y2: H - 24, stroke: "var(--axis)" }, svg);
+
+    const boosted = r["boosted + RFE"];
+    const parts = [];
+    if (P === "Ridge") parts.push("The primary model is Ridge regression on all " + (M.primary_features || []).length +
+      " engineered features: in the 2011–2016 backtest it had the lowest error, and no more complex model beat it reliably.");
+    if (r.Marcel != null) parts.push(g.Marcel > 0
+      ? "On " + seasons.join(" and ") + " it beats Marcel, the standard public projection, by " + g.Marcel.toFixed(1) + "%."
+      : "On " + seasons.join(" and ") + ", Marcel, the standard public projection, beats it by " + (-g.Marcel).toFixed(1) + "%.");
+    if (boosted != null && P !== "boosted + RFE") parts.push("Gradient boosting scores " + boosted.toFixed(2) + " against " + r[P].toFixed(2) +
+      ": the gain comes from the features, not from model complexity.");
+    if (iv.coverage_pct != null) parts.push("The 80% prediction ranges" +
+      (iv.calibration_season ? ", calibrated on the " + iv.calibration_season + " season," : "") + " contained " + iv.coverage_pct.toFixed(0) +
+      "% of actual results; " + iv.below_pct.toFixed(0) + "% fell below the range and " + iv.above_pct.toFixed(0) + "% above it.");
+    $("#takeaway").textContent = parts.join(" ");
+    $("#tuned").textContent = (P === "Ridge" ? "Ridge uses all " + M.primary_features.length + " engineered features (alpha " + M.ridge_alpha + "). The boosted model, which shapes the 80% ranges, " : "Tuning ") +
+      "kept these " + M.best_params.k + " (" + M.best_params.n_estimators + " trees, depth " + M.best_params.max_depth + ").";
+    $("#features").innerHTML =M.selected_features.map((f) => '<span class="chip">' + esc(f) + "</span>").join("");
+  }
+
+  // ---------- predictions scatter ----------
+  const sc = { model: "pred", season: "all", pos: "all" };
+  function fillSelect(sel, opts, val) {
+    sel.innerHTML = opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === val ? " selected" : "") + ">" + o[1] + "</option>").join("");
+  }
+  fillSelect($("#seasonSel"), [["all", "Both"]].concat(seasons.map((s) => [String(s), s])), "all");
+  fillSelect($("#posSel"), [["all", "All"]].concat(POS.map((p) => [p, p])), "all");
+  $("#seasonSel").addEventListener("change", (e) => { sc.season = e.target.value; renderScatter(); });
+  $("#posSel").addEventListener("change", (e) => { sc.pos = e.target.value; renderScatter(); });
+  $("#showRange").addEventListener("change", renderScatter);
+  document.querySelectorAll("#modelSeg button").forEach((b) => b.addEventListener("click", () => {
+    sc.model = b.dataset.v;
+    document.querySelectorAll("#modelSeg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    renderScatter();
+  }));
+  function renderScatter() {
+    const pts = players.filter((p) => (sc.season === "all" || p.year === +sc.season) && (sc.pos === "all" || p.pos === sc.pos) && p[sc.model] != null && p.actual != null);
+    const rmse = Math.sqrt(pts.reduce((s, p) => s + (p[sc.model] - p.actual) ** 2, 0) / Math.max(pts.length, 1));
+    const isPred = sc.model === "pred";
+    $("#rangeLbl").hidden = !isPred;
+    const ranges = isPred && $("#showRange").checked;
+    let stat = pts.length + " hitters · RMSE " + rmse.toFixed(2);
+    if (isPred) {
+      const inside = pts.filter((p) => p.lo != null && p.actual >= p.lo && p.actual <= p.hi).length;
+      stat += " · " + Math.round((100 * inside) / Math.max(pts.length, 1)) + "% inside 80% range";
+    }
+    $("#scatterStat").textContent = stat;
+    const box = $("#scatter"); box.innerHTML = "";
+    const W = Math.max(box.clientWidth, 320), H = Math.min(520, Math.max(320, W * 0.6));
+    const m = { l: 48, r: 16, t: 12, b: 44 };
+    const max = Math.ceil(Math.max(150, ...players.map((p) => Math.max(p.actual || 0, p.pred || 0, p.trad || 0, p.marcel || 0, p.hi || 0))) / 25) * 25;
+    const x = (v) => m.l + (v / max) * (W - m.l - m.r), y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Predicted versus actual Runs Created" }, box);
+    niceTicks(0, max, 6).forEach((t) => {
+      el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: "var(--grid)" }, svg);
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+      txt(t, { x: x(t), y: H - m.b + 18, "text-anchor": "middle" }, svg);
+      txt(t, { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg);
+    });
+    el("line", { x1: x(0), y1: y(0), x2: x(max), y2: y(max), stroke: "var(--axis)", "stroke-width": 2 }, svg);
+    txt("perfect prediction", { x: x(max * 0.97), y: y(max * 0.97) + 16, "text-anchor": "end" }, svg);
+    txt("Predicted Runs Created", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle", class: "lbl" }, svg);
+    txt("Actual", { x: m.l - 8, y: m.t - 0, "text-anchor": "end", class: "lbl", dy: "-2" }, svg);
+    if (ranges) {
+      const rg = el("g", { stroke: "var(--s1)", "stroke-opacity": 0.22, "stroke-width": 1 }, svg);
+      pts.forEach((p) => { if (p.lo != null) el("line", { x1: x(p.lo), x2: x(p.hi), y1: y(p.actual), y2: y(p.actual) }, rg); });
+    }
+    const g = el("g", {}, svg);
+    pts.forEach((p) => {
+      const c = el("circle", { cx: x(p[sc.model]), cy: y(p.actual), r: 4, fill: "var(--s1)", "fill-opacity": 0.55, stroke: "var(--surface)", "stroke-width": 1 }, g);
+      c.addEventListener("mouseenter", (e) => {
+        c.setAttribute("r", 6); c.setAttribute("fill-opacity", 1); c.setAttribute("stroke-width", 2);
+        showTip(e, p.name + " · " + p.pos + " · " + p.year, [
+          [PRIMARY + " prediction", fmt1(p.pred)], ["80% range", fmt1(p.lo) + " – " + fmt1(p.hi)], ["Boosting", fmt1(p.boost)],
+          ["Marcel", fmt1(p.marcel)], ["Traditional stats", fmt1(p.trad)],
+          ["Actual", fmt1(p.actual)], ["Prior season RC", fmt1(p.rc)], ["Salary", money(p.salary)],
+        ]);
+      });
+      c.addEventListener("mouseleave", () => { c.setAttribute("r", 4); c.setAttribute("fill-opacity", 0.55); c.setAttribute("stroke-width", 1); hideTip(); });
+    });
+  }
+
+  // ---------- roster ----------
+  const R = D.rosters;
+  const STRAT = {
+    expected: { name: "Expected runs", short: "Expected", note: "Maximises predicted Runs Created." },
+    balanced: { name: "Balanced", short: "Balanced", note: "Maximises the midpoint of the prediction and its 10th-percentile floor." },
+    cautious: { name: "Protect the floor", short: "Floor", note: "Maximises the 10th-percentile floor: the total a bad-luck season would still deliver." },
+    mean_cvar: { name: "Mean + CVaR", short: "Mean+CVaR", note: "Maximises half expected runs, half the average of the worst 20% of simulated team seasons." },
+    cvar: { name: "CVaR", short: "CVaR", note: "Maximises the average of the worst 20% of simulated team seasons (conditional value at risk)." },
+    marcel: { name: "Marcel picks", short: "Marcel" },
+    traditional: { name: "Traditional-stats picks", short: "Traditional" },
+  };
+  const available = D.strategies || Object.keys(R[0]).filter((k) => k !== "budget");
+  document.querySelectorAll("#stratSeg button").forEach((b) => (b.hidden = !available.includes(b.dataset.v)));
+  let strat = "expected";
+  const slider = $("#budget");
+  slider.max = R.length - 1;
+  let rIdx = R.findIndex((r) => r.budget === 40e6);
+  if (rIdx < 0) rIdx = Math.floor(R.length / 2);
+  slider.value = rIdx;
+  slider.addEventListener("input", () => { rIdx = +slider.value; renderRoster(); });
+  document.querySelectorAll("#stratSeg button").forEach((b) => b.addEventListener("click", () => {
+    strat = b.dataset.v;
+    document.querySelectorAll("#stratSeg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    renderRoster();
+  }));
+  $("#rosterTitle").textContent = "Best " + D.roster_season + " roster under a salary cap";
+  document.querySelectorAll(".rs").forEach((s) => (s.textContent = D.roster_season));
+  const signed = (d) => (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1);
+  function renderRoster() {
+    const r = R[rIdx], mdl = r[strat], mc = r.marcel;
+    $("#budgetVal").textContent = money(r.budget);
+    $("#stratNote").textContent = STRAT[strat].note;
+    const diff = mc ? mdl.actual - mc.actual : null;
+    $("#rosterKpis").innerHTML = [
+      ["Payroll used", money(mdl.cost), "of " + money(r.budget), ""],
+      ["Predicted Runs Created", fmt1(mdl.pred), "10th-percentile floor " + fmt1(mdl.lo), ""],
+      ["Actual Runs Created", fmt1(mdl.actual), mdl.busts + " of 8 finished below their floor", ""],
+      ["vs Marcel's roster", diff == null ? "–" : signed(diff), mc ? "Marcel's picks produced " + fmt1(mc.actual) + " for " + money(mc.cost) : "",
+        diff == null ? "" : diff >= 0 ? " up" : " down"],
+    ].map((t) => '<div class="tile"><div class="label">' + t[0] + '</div><div class="value' + t[3] + '">' + t[1] + '</div><div class="hint">' + t[2] + "</div></div>").join("");
+
+    const rows = mdl.ids.map((id) => byId[id]).filter(Boolean).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.pred - a.pred);
+    $("#lineup").innerHTML = "<thead><tr><th>Pos</th><th>Player</th><th class='num'>Salary</th><th class='num'>Predicted</th><th class='num'>80% range</th><th class='num'>Actual</th><th class='num'>Error</th></tr></thead><tbody>" +
+      rows.map((p) => {
+        const e = p.actual - p.pred, below = p.lo != null && p.actual < p.lo;
+        return "<tr><td><span class='pos'>" + p.pos + "</span></td><td>" + esc(p.name) + (below ? " <span class='chip'>below floor</span>" : "") +
+          "</td><td class='num'>" + money(p.salary) + "</td><td class='num'>" + fmt1(p.pred) + "</td><td class='num muted'>" + fmt1(p.lo) + "–" + fmt1(p.hi) +
+          "</td><td class='num'>" + fmt1(p.actual) + "</td><td class='num " + (e >= 0 ? "up" : "down") + "'>" + signed(e) + "</td></tr>";
+      }).join("") + "</tbody>";
+    renderBudgetChart();
+    renderStratTable();
+  }
+  const SS = D.strategy_summary;
+  if (SS) {
+    $("#stratSeasonRow").hidden = false;
+    fillSelect($("#stratSeason"), Object.keys(SS).map((k) => [k, k === "all" ? "Both seasons" : k]), "all");
+    $("#stratSeason").addEventListener("change", renderStratTable);
+    $("#stratTableNote").textContent = "Every budget from $5M to $100M in $2.5M steps, in each held-out season. CVaR strategies use " +
+      D.strategy_info.scenarios + " simulated seasons drawn from each player's calibrated range, players independent. \"Below floor\" counts roster spots where the player finished under the 10th-percentile prediction.";
+  }
+  function renderStratTable() {
+    if (SS) {
+      const s = SS[$("#stratSeason").value];
+      const order = Object.keys(STRAT).filter((k) => s[k]);
+      $("#stratTable").innerHTML = "<thead><tr><th>Picked by</th><th class='num'>Mean actual RC</th><th class='num'>Worst budget</th><th class='num'>Below floor</th><th class='num'>Beats expected-runs pick at</th></tr></thead><tbody>" +
+        order.map((k) => { const v = s[k]; return "<tr" + (k === strat ? " style='font-weight:600'" : "") + "><td>" + STRAT[k].name + "</td><td class='num'>" + v.mean_actual.toFixed(1) +
+          "</td><td class='num'>" + v.worst_actual.toFixed(1) + "</td><td class='num'>" + v.below_floor + " of " + v.spots +
+          "</td><td class='num'>" + (k === "expected" ? "–" : v.beats_expected + " of " + v.budgets + " budgets") + "</td></tr>"; }).join("") + "</tbody>";
+      return;
+    }
+    const keys = ["expected", "balanced", "cautious", "marcel", "traditional"];
+    const stats = keys.map((k) => {
+      const rs = R.filter((r) => r[k]), a = rs.map((r) => r[k].actual);
+      const wins = rs.filter((r) => r.marcel && r[k].actual > r.marcel.actual).length;
+      return { k, n: rs.length, mean: a.reduce((s, v) => s + v, 0) / a.length, worst: Math.min(...a),
+        busts: rs.reduce((s, r) => s + r[k].busts, 0), spots: rs.length * 8, wins };
+    });
+    $("#stratTable").innerHTML = "<thead><tr><th>Picked by</th><th class='num'>Mean actual RC</th><th class='num'>Worst budget</th><th class='num'>Below floor</th><th class='num'>Beats Marcel at</th></tr></thead><tbody>" +
+      stats.map((s) => "<tr" + (s.k === strat ? " style='font-weight:600'" : "") + "><td>" + STRAT[s.k].name + "</td><td class='num'>" + s.mean.toFixed(1) +
+        "</td><td class='num'>" + s.worst.toFixed(1) + "</td><td class='num'>" + s.busts + " of " + s.spots +
+        "</td><td class='num'>" + (s.k === "marcel" ? "–" : s.wins + " of " + s.n + " budgets") + "</td></tr>").join("") + "</tbody>";
+  }
+  function renderBudgetChart() {
+    const series = [[strat, "var(--s1)"], ["marcel", "var(--s2)"], ["traditional", "var(--s3)"]];
+    $("#budgetLegend").innerHTML = series.map(([k, c]) => '<span style="--c: ' + c + '">' + STRAT[k].name + "</span>").join("");
+    const box = $("#budgetChart"); box.innerHTML = "";
+    const W = Math.max(box.clientWidth, 320), H = 300, m = { l: 48, r: 96, t: 16, b: 40 };
+    const bmin = R[0].budget, bmax = R[R.length - 1].budget;
+    const vals = R.flatMap((r) => series.map(([k]) => r[k] && r[k].actual)).filter((v) => v != null);
+    const lo = Math.floor(Math.min(...vals) / 50) * 50, hi = Math.ceil(Math.max(...vals) / 50) * 50;
+    const x = (b) => m.l + ((b - bmin) / (bmax - bmin)) * (W - m.l - m.r);
+    const y = (v) => H - m.b - ((v - lo) / (hi - lo)) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Actual Runs Created by budget" }, box);
+    niceTicks(lo, hi, 5).forEach((t) => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+      txt(t, { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg);
+    });
+    niceTicks(bmin / 1e6, bmax / 1e6, 6).forEach((t) => txt("$" + t + "M", { x: x(t * 1e6), y: H - m.b + 18, "text-anchor": "middle" }, svg));
+    txt("Salary budget", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }, svg);
+    el("line", { x1: x(R[rIdx].budget), x2: x(R[rIdx].budget), y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1 }, svg);
+    // End labels, nudged apart so they never collide.
+    const ends = series.map(([k]) => { const rr = R.filter((r) => r[k]); return { k, y: y(rr[rr.length - 1][k].actual) }; });
+    const order = ends.slice().sort((a, b) => a.y - b.y);
+    for (let i = 1; i < order.length; i++) if (order[i].y - order[i - 1].y < 15) order[i].y = order[i - 1].y + 15;
+    series.forEach(([k, c]) => {
+      const pts = R.filter((r) => r[k]).map((r) => [x(r.budget), y(r[k].actual)]);
+      el("path", { d: "M" + pts.map((p) => p.join(",")).join("L"), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      const lastP = pts[pts.length - 1];
+      txt(STRAT[k].short, { x: lastP[0] + 8, y: ends.find((e) => e.k === k).y + 4, class: "lbl" }, svg);
+    });
+    series.forEach(([k, c]) => {
+      const cur = R[rIdx][k];
+      if (cur) el("circle", { cx: x(R[rIdx].budget), cy: y(cur.actual), r: 5, fill: c, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, opacity: 0 }, svg);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", style: "cursor:pointer" }, svg);
+    const nearest = (e) => {
+      const rect = svg.getBoundingClientRect(), px = ((e.clientX - rect.left) / rect.width) * W;
+      let best = 0;
+      R.forEach((r, i) => { if (Math.abs(x(r.budget) - px) < Math.abs(x(R[best].budget) - px)) best = i; });
+      return best;
+    };
+    hit.addEventListener("mousemove", (e) => {
+      const i = nearest(e), r = R[i];
+      cross.setAttribute("x1", x(r.budget)); cross.setAttribute("x2", x(r.budget)); cross.setAttribute("opacity", 1);
+      showTip(e, money(r.budget) + " budget", series.map(([k]) => [STRAT[k].name, r[k] ? fmt1(r[k].actual) : "–"]).concat([["Click", "show this roster"]]));
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
+    hit.addEventListener("click", (e) => { rIdx = nearest(e); slider.value = rIdx; hideTip(); renderRoster(); });
+  }
+
+  // ---------- players table ----------
+  const pt = { q: "", season: String(D.roster_season), pos: "all", sort: "edge", dir: -1 };
+  fillSelect($("#pSeason"), [["all", "Both"]].concat(seasons.map((s) => [String(s), s])), pt.season);
+  fillSelect($("#pPos"), [["all", "All"]].concat(POS.map((p) => [p, p])), "all");
+  $("#search").addEventListener("input", (e) => { pt.q = e.target.value.trim().toLowerCase(); renderPlayers(); });
+  $("#pSeason").addEventListener("change", (e) => { pt.season = e.target.value; renderPlayers(); });
+  $("#pPos").addEventListener("change", (e) => { pt.pos = e.target.value; renderPlayers(); });
+  const cols = [
+    ["name", "Player", false, (p) => esc(p.name)],
+    ["pos", "Pos", false, (p) => "<span class='pos'>" + p.pos + "</span>"],
+    ["year", "Season", true, (p) => p.year],
+    ["age", "Age", true, (p) => (p.age == null ? "–" : p.age)],
+    ["salary", "Salary", true, (p) => money(p.salary)],
+    ["rc", "Prior RC", true, (p) => fmt1(p.rc)],
+    ["pred", PRIMARY, true, (p) => fmt1(p.pred)],
+    ["lo", "80% range", true, (p) => "<span class='muted'>" + fmt1(p.lo) + "–" + fmt1(p.hi) + "</span>"],
+    ["marcel", "Marcel", true, (p) => fmt1(p.marcel)],
+    ["trad", "Traditional", true, (p) => fmt1(p.trad)],
+    ["actual", "Actual", true, (p) => fmt1(p.actual)],
+    ["var", "Above repl.", true, (p) => (p.var == null ? "–" : (p.var >= 0 ? "+" : "−") + Math.abs(p.var).toFixed(1))],
+    ["var_per_m", "Value / $1M", true, (p) => (p.var_per_m == null ? "–" : p.var_per_m.toFixed(1))],
+    ["edge", "Edge / $1M", true, (p) => (p.edge == null ? "–" : p.edge.toFixed(1))],
+  ];
+  function renderPlayers() {
+    let rows = players.filter((p) => (pt.season === "all" || p.year === +pt.season) && (pt.pos === "all" || p.pos === pt.pos) && (!pt.q || p.name.toLowerCase().includes(pt.q)));
+    const k = pt.sort;
+    rows.sort((a, b) => {
+      const va = a[k], vb = b[k];
+      if (va == null) return 1; if (vb == null) return -1;
+      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * pt.dir;
+    });
+    $("#pCount").textContent = rows.length + " hitters" + (rows.length > 200 ? " · showing first 200" : "");
+    const head = "<thead><tr>" + cols.map(([k2, label, num]) => "<th class='sortable" + (num ? " num" : "") + "' data-k='" + k2 + "' aria-sort='" +
+      (pt.sort === k2 ? (pt.dir < 0 ? "descending" : "ascending") : "none") + "'>" + label + (pt.sort === k2 ? (pt.dir < 0 ? " ↓" : " ↑") : "") + "</th>").join("") + "</tr></thead>";
+    const body = rows.length
+      ? "<tbody>" + rows.slice(0, 200).map((p) => "<tr tabindex='0' data-key='" + esc(p.id + "|" + p.year) + "'" + (selKey === p.id + "|" + p.year ? " class='sel'" : "") + ">" + cols.map(([, , num, f]) => "<td" + (num ? " class='num'" : "") + ">" + f(p) + "</td>").join("") + "</tr>").join("") + "</tbody>"
+      : "<tbody><tr><td colspan='" + cols.length + "' class='empty'>No players match</td></tr></tbody>";
+    $("#ptable").innerHTML = head + body;
+    $("#ptable").querySelectorAll("th.sortable").forEach((th) => th.addEventListener("click", () => {
+      const key = th.dataset.k;
+      if (pt.sort === key) pt.dir = -pt.dir; else { pt.sort = key; pt.dir = key === "name" || key === "pos" ? 1 : -1; }
+      renderPlayers();
+    }));
+    $("#ptable").querySelectorAll("tbody tr[data-key]").forEach((tr) => {
+      const open = () => { selKey = tr.dataset.key; renderPlayers(); renderDetail(); $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); };
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+    });
+    renderDetail();
+  }
+
+  // ---------- player detail: SHAP, value, similar players ----------
+  const INS = D.insights;
+  let selKey = null;
+  const byKey = {};
+  players.forEach((p) => (byKey[p.id + "|" + p.year] = p));
+  $("#dClose").addEventListener("click", () => { selKey = null; renderPlayers(); });
+  const FEAT = { AVG: "Batting average", OBP: "On-base %", SLG: "Slugging %", OPS: "OPS", ISO: "Isolated power", BB_rate: "Walk rate",
+    K_rate: "Strikeout rate", BABIP: "BABIP", SecA: "Secondary average", RC_per_PA: "Runs Created per PA", G: "Games", PA: "Plate appearances",
+    HR: "Home runs", RBI: "RBI", R: "Runs", SB: "Stolen bases", RC: "Runs Created", age: "Age", seasons_seen: "Seasons of history",
+    missed_to_date: "Seasons missed", games_missed: "Games not played" };
+  function featLabel(f) {
+    const m = f.match(/^(.*)_(lag1|avg3)$/);
+    if (!m) return FEAT[f] || f;
+    return (FEAT[m[1]] || m[1]) + (m[2] === "lag1" ? ", last season" : ", 3-season avg");
+  }
+  function featValue(f, v) {
+    if (/rate|AVG|OBP|SLG|OPS|ISO|BABIP|SecA|RC_per_PA/.test(f)) return v.toFixed(3);
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  }
+  function renderDetail() {
+    const p = selKey && byKey[selKey];
+    $("#detail").hidden = !p;
+    if (!p) return;
+    $("#dName").textContent = p.name;
+    $("#dMeta").textContent = p.pos + " · predicting " + p.year + " from " + (p.year - 1) + " and earlier · age " + (p.age == null ? "–" : p.age + 1) + " in " + p.year + " · " + money(p.salary);
+    $("#dTiles").innerHTML = [
+      ["Predicted Runs Created", fmt1(p.pred), "80% range " + fmt1(p.lo) + "–" + fmt1(p.hi)],
+      ["Actual " + p.year, fmt1(p.actual), p.actual == null ? "" : p.actual < p.lo ? "below the range" : p.actual > p.hi ? "above the range" : "inside the range"],
+      ["Above replacement", p.var == null ? "–" : (p.var >= 0 ? "+" : "−") + Math.abs(p.var).toFixed(1), p.repl == null ? "" : "replacement " + p.pos + " ≈ " + fmt1(p.repl) + " RC"],
+      ["Other projections", fmt1(p.marcel) + " / " + fmt1(p.trad), "Marcel / traditional stats"],
+    ].map((t) => '<div class="tile"><div class="label">' + t[0] + '</div><div class="value">' + t[1] + '</div><div class="hint">' + t[2] + "</div></div>").join("");
+
+    const ex = INS && INS.shap.players[selKey];
+    const box = $("#dShap"); box.innerHTML = "";
+    if (!ex) { $("#dShapNote").textContent = "No explanation available."; }
+    else {
+      const base = INS.shap.base;
+      $("#dShapNote").textContent = (INS.shap.model === "Ridge" ? "Exact SHAP values from the Ridge model (coefficient × distance from the training average). " : "SHAP values from the boosted model. ") +
+        "It starts at the prediction for an average player (" + base.toFixed(1) +
+        ") and each feature pushes it up or down, ending at " + fmt1(p.pred) + ". Blue raises the prediction, red lowers it.";
+      const items = ex.contributions.map((c) => ({ label: featLabel(c.f), val: featValue(c.f, c.v), s: c.s }));
+      items.push({ label: "All other features", val: "", s: ex.other });
+      const W = Math.max(box.clientWidth, 300), rowH = 30, left = Math.min(190, W * 0.5), right = 48, H = items.length * rowH + 8;
+      const maxAbs = Math.max(...items.map((i) => Math.abs(i.s)), 1);
+      const zero = left + (W - left - right) / 2, scale = (W - left - right) / 2 / maxAbs;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Feature contributions" }, box);
+      el("line", { x1: zero, x2: zero, y1: 0, y2: H, stroke: "var(--axis)" }, svg);
+      items.forEach((it, i) => {
+        const y = 4 + i * rowH + rowH / 2, w = Math.abs(it.s) * scale, bh = 16;
+        txt(it.label, { x: 0, y: y - 2, class: "lbl" }, svg);
+        if (it.val !== "") txt("value " + it.val, { x: 0, y: y + 12 }, svg);
+        el("rect", { x: it.s >= 0 ? zero : zero - w, y: y - bh / 2, width: Math.max(w, 1), height: bh, rx: 3, class: it.s >= 0 ? "pos-bar" : "neg" }, svg);
+        txt((it.s >= 0 ? "+" : "−") + Math.abs(it.s).toFixed(1), { x: it.s >= 0 ? zero + w + 6 : zero - w - 6, y: y + 4, "text-anchor": it.s >= 0 ? "start" : "end", class: "lbl" }, svg);
+      });
+    }
+    const sims = INS && INS.similar.players[selKey];
+    $("#dSim").innerHTML = !sims ? "<tbody><tr><td class='empty'>No comparison available.</td></tr></tbody>" :
+      "<thead><tr><th>Player</th><th class='num'>Season</th><th class='num'>Age</th><th class='num'>RC that season</th><th class='num'>RC next season</th></tr></thead><tbody>" +
+      sims.map((c) => "<tr><td>" + esc(INS.names[c.id] || c.id) + "</td><td class='num'>" + c.season + "</td><td class='num'>" + c.age + "</td><td class='num'>" +
+        c.rc.toFixed(1) + "</td><td class='num'>" + c.rc_next.toFixed(1) + "</td></tr>").join("") +
+      "<tr><td class='muted'>This player</td><td class='num'>" + (p.year - 1) + "</td><td class='num'>" + (p.age == null ? "–" : p.age) + "</td><td class='num'>" + fmt1(p.rc) + "</td><td class='num'>" + fmt1(p.actual) + "</td></tr></tbody>";
+  }
+
+  // ---------- insights tab ----------
+  function renderInsights() {
+    $("#inMissing").hidden = !!INS; $("#inBody").hidden = !INS;
+    if (!INS) return;
+    // Global importance
+    const imp = INS.shap.importance.slice(0, 15);
+    $("#impNote").textContent = "Mean absolute SHAP value: how many Runs Created each feature moves a typical prediction, over all " +
+      Object.keys(INS.shap.players).length + " held-out hitters. Top 15 of the " + INS.shap.importance.length + " features the model uses.";
+    let box = $("#impChart"); box.innerHTML = "";
+    let W = Math.max(box.clientWidth, 320), rowH = 26, left = Math.min(230, W * 0.45), right = 48, H = imp.length * rowH + 24;
+    let svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Feature importance" }, box);
+    const maxI = Math.max(...imp.map((d) => d.mean_abs));
+    const xi = (v) => left + (v / maxI) * (W - left - right);
+    imp.forEach((d, i) => {
+      const y = i * rowH + rowH / 2, bh = 14, w = xi(d.mean_abs) - left;
+      txt(featLabel(d.feature), { x: left - 10, y: y + 4, "text-anchor": "end", class: "lbl" }, svg);
+      el("path", { d: `M${left},${y - bh / 2}h${Math.max(w - 3, 0)}a3,3 0 0 1 3,3v${bh - 6}a3,3 0 0 1 -3,3h${-Math.max(w - 3, 0)}z`, fill: "var(--s1)" }, svg);
+      txt(d.mean_abs.toFixed(1), { x: xi(d.mean_abs) + 6, y: y + 4, class: "lbl" }, svg);
+    });
+    el("line", { x1: left, x2: left, y1: 0, y2: H - 24, stroke: "var(--axis)" }, svg);
+    txt("Runs Created", { x: (left + W - right) / 2, y: H - 4, "text-anchor": "middle" }, svg);
+
+    // Aging curves
+    const groups = Object.entries(INS.aging).filter(([, c]) => c.points.length > 1);
+    const colors = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+    $("#ageLegend").innerHTML = groups.map(([g], i) => '<span style="--c: ' + colors[i] + '">' + g + "</span>").join("");
+    box = $("#ageChart"); box.innerHTML = "";
+    W = Math.max(box.clientWidth, 320); H = 300;
+    const m = { l: 48, r: 110, t: 12, b: 40 };
+    const allPts = groups.flatMap(([, c]) => c.points);
+    const amin = Math.min(...allPts.map((p) => p.age)), amax = Math.max(...allPts.map((p) => p.age));
+    const vmin = Math.floor(Math.min(...allPts.map((p) => p.vs_peak)) / 5) * 5, vmax = Math.max(5, Math.ceil(Math.max(...allPts.map((p) => p.vs_peak)) / 5) * 5);
+    const x = (a) => m.l + ((a - amin) / (amax - amin)) * (W - m.l - m.r), y = (v) => H - m.b - ((v - vmin) / (vmax - vmin)) * (H - m.t - m.b);
+    svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Aging curves" }, box);
+    niceTicks(vmin, vmax, 5).forEach((t) => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)" }, svg);
+      txt(t, { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg);
+    });
+    for (let a = amin; a <= amax; a++) if (a % 2 === 0) txt(a, { x: x(a), y: H - m.b + 18, "text-anchor": "middle" }, svg);
+    txt("Age", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }, svg);
+    const ends = groups.map(([g, c]) => ({ g, y: y(c.points[c.points.length - 1].vs_peak) }));
+    const ord = ends.slice().sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ord.length; i++) if (ord[i].y - ord[i - 1].y < 15) ord[i].y = ord[i - 1].y + 15;
+    groups.forEach(([g, c], gi) => {
+      const pts = c.points.map((p) => [x(p.age), y(p.vs_peak)]);
+      el("path", { d: "M" + pts.map((q) => q.join(",")).join("L"), fill: "none", stroke: colors[gi], "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      c.points.forEach((p, i) => {
+        const dot = el("circle", { cx: pts[i][0], cy: pts[i][1], r: 4, fill: colors[gi], stroke: "var(--surface)", "stroke-width": 2 }, svg);
+        dot.addEventListener("mousemove", (e) => showTip(e, g + " · age " + p.age, [["vs peak, RC per 600 PA", (p.vs_peak >= 0 ? "+" : "−") + Math.abs(p.vs_peak).toFixed(1)], ["Player pairs into this age", p.pairs]]));
+        dot.addEventListener("mouseleave", hideTip);
+      });
+      txt(g, { x: pts[pts.length - 1][0] + 8, y: ends.find((e) => e.g === g).y + 4, class: "lbl" }, svg);
+    });
+    $("#ageNote").textContent = "Highest point on each curve: " + groups.map(([g, c]) => g.toLowerCase() + " " + c.peak_age + " (" + c.total_pairs.toLocaleString() + " season pairs)").join(", ") +
+      ". In this data, hitters barely improve after their early 20s and decline steadily from about 27. Read the early peak with care: " +
+      "a player usually qualifies for a pair after a good season and then regresses toward his true level, which pulls every step of the delta method down." + (() => {
+        const ab = D.backtest && D.backtest.ablation, e2 = ab && ab.find((r) => r.id === "E2"), e3 = ab && ab.find((r) => r.id === "E3");
+        return e2 && e3 ? " Age adds real out-of-time accuracy: in the backtest's feature ablation, adding it cut linear RMSE from " +
+          e2.linear.toFixed(2) + " to " + e3.linear.toFixed(2) + "." : "";
+      })();
+
+    // Replacement levels
+    const yrs = Object.keys(INS.replacement);
+    $("#replTable").innerHTML = "<thead><tr><th>Position</th>" + yrs.map((y2) => "<th class='num'>" + y2 + "</th>").join("") + "</tr></thead><tbody>" +
+      POS.map((pos) => "<tr><td>" + pos + "</td>" + yrs.map((y2) => "<td class='num'>" + INS.replacement[y2][pos].toFixed(1) + "</td>").join("") + "</tr>").join("") + "</tbody>";
+    const s = INS.similar;
+    $("#simNote").textContent = "Forecasting each hitter only from his " + s.k + " most similar earlier players (his own Runs Created times their average next-season change) gives an RMSE of " +
+      s.comp_forecast_rmse.toFixed(2) + ", against " + s.model_rmse_same_rows.toFixed(2) + " for the model on the same " + s.rows + " hitters. " +
+      (s.comp_forecast_rmse > s.model_rmse_same_rows ? "Similar players are useful context, but they are a much weaker forecast than the model." : "Similar players forecast about as well as the model here.");
+  }
+
+  // ---------- backtesting ----------
+  const BT = D.backtest;
+  const pct = (x) => (x == null ? "–" : x.toFixed(1) + "%");
+  const tableHTML = (head, rows) => "<thead><tr>" + head.map((h) => "<th" + (h[1] ? " class='num'" : "") + ">" + h[0] + "</th>").join("") +
+    "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r.map((c, i) => "<td" + (head[i][1] ? " class='num'" : "") + ">" + c + "</td>").join("") + "</tr>").join("") + "</tbody>";
+  function renderSeasonChart() {
+    const S = BT.seasons, keys = [[BT_PRIMARY, "var(--s1)", BT_PRIMARY === "Ridge" ? "Ridge" : "Boosted"], ["Marcel", "var(--s2)", "Marcel"], ["linear, traditional stats", "var(--s3)", "Traditional"]];
+    const box = $("#seasonChart"); box.innerHTML = "";
+    const W = Math.max(box.clientWidth, 320), H = 260, m = { l: 44, r: 96, t: 12, b: 32 };
+    const vals = S.flatMap((s) => keys.map(([k]) => s.rmse[k]));
+    const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+    const x = (i) => m.l + (i / (S.length - 1)) * (W - m.l - m.r), y = (v) => H - m.b - ((v - lo) / (hi - lo)) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "RMSE by test season" }, box);
+    niceTicks(lo, hi, 5).forEach((t) => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+      txt(t, { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg);
+    });
+    S.forEach((s, i) => txt(s.season, { x: x(i), y: H - m.b + 18, "text-anchor": "middle" }, svg));
+    const ends = keys.map(([k]) => ({ k, y: y(S[S.length - 1].rmse[k]) }));
+    const order = ends.slice().sort((a, b) => a.y - b.y);
+    for (let i = 1; i < order.length; i++) if (order[i].y - order[i - 1].y < 15) order[i].y = order[i - 1].y + 15;
+    keys.forEach(([k, c, name]) => {
+      const pts = S.map((s, i) => [x(i), y(s.rmse[k])]);
+      el("path", { d: "M" + pts.map((p) => p.join(",")).join("L"), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      pts.forEach((p, i) => {
+        const dot = el("circle", { cx: p[0], cy: p[1], r: 4, fill: c, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+        dot.addEventListener("mousemove", (e) => showTip(e, S[i].season + " · " + name, [["RMSE", S[i].rmse[k].toFixed(2)], ["Hitters", S[i].test_rows]]));
+        dot.addEventListener("mouseleave", hideTip);
+      });
+      txt(name, { x: pts[pts.length - 1][0] + 10, y: ends.find((e) => e.k === k).y + 4, class: "lbl" }, svg);
+    });
+  }
+  function renderBacktest() {
+    $("#btMissing").hidden = !!BT; $("#btBody").hidden = !BT;
+    if (!BT) return;
+    $("#btPrimaryLegend").textContent = BT_PRIMARY;
+    renderSeasonChart();
+    const names = Object.keys(BT.pooled_rmse);
+    $("#seasonTable").innerHTML = tableHTML([["Season"], ["Hitters", 1]].concat(names.map((n) => [n, 1])).concat([["80% coverage", 1]]),
+      BT.seasons.map((s) => [s.season, s.test_rows].concat(names.map((n) => s.rmse[n].toFixed(2))).concat([pct(s.coverage_pct)]))
+        .concat([["<b>All seasons</b>", "<b>" + BT.pooled_rows + "</b>"].concat(names.map((n) => "<b>" + BT.pooled_rmse[n].toFixed(2) + "</b>")).concat(["<b>" + pct(BT.coverage.overall.coverage_pct) + "</b>"])]));
+    $("#bootTable").innerHTML = tableHTML([["Compared with"], ["RMSE gap", 1], ["Gap %", 1], ["95% interval", 1], ["Resamples primary wins", 1], ["Verdict"]],
+      Object.entries(BT.bootstrap).map(([n, b]) => [n, (b.diff >= 0 ? "+" : "−") + Math.abs(b.diff).toFixed(2), pct(b.pct),
+        b.ci_low.toFixed(2) + " to " + b.ci_high.toFixed(2), pct(100 * b.share_model_better),
+        b.ci_low > 0 ? "<span class='up'>" + BT_PRIMARY + " better</span>" : b.ci_high < 0 ? "<span class='down'>" + BT_PRIMARY + " worse</span>" : "<span class='muted'>Can't tell apart</span>"]));
+    const MD = D.models;
+    $("#modelsCard").hidden = !MD;
+    if (MD) {
+      const order = MD.complexity.slice().sort((a, b) => MD.pooled_rmse[a] - MD.pooled_rmse[b]).concat(["marcel_RC"]);
+      $("#modelsTable").innerHTML = tableHTML([["Model"], ["RMSE", 1], ["Worse than best by", 1], ["95% interval", 1], ["Verdict"]],
+        order.map((k) => {
+          const v = MD.versus_best[k], isBest = k === MD.best, rec = k === MD.recommended;
+          const label = MD.labels[k] + (rec ? " <span class='chip'>recommended</span>" : "");
+          if (isBest) return [label, "<b>" + MD.pooled_rmse[k].toFixed(2) + "</b>", "–", "–", "Best"];
+          if (!v) return [label, MD.pooled_rmse[k].toFixed(2), "–", "–", "<span class='muted'>Baseline</span>"];
+          return [label, MD.pooled_rmse[k].toFixed(2), "+" + v.diff.toFixed(2), v.ci_low.toFixed(2) + " to " + v.ci_high.toFixed(2),
+            v.ci_low > 0 ? "<span class='down'>Worse</span>" : "<span class='muted'>Can't tell apart</span>"];
+        }));
+      $("#modelsNote").textContent = MD.labels[MD.recommended] + " is the simplest model that no other model reliably beats" +
+        (MD.recommended === MD.best ? ", and it also has the lowest error." : ".") +
+        " More complex models (forests, boosting, ensembles) do not add accuracy on this problem.";
+    }
+    const RS = D.strategies_rolling;
+    $("#rollCard").hidden = !RS;
+    if (RS) {
+      const NAMES = Object.assign({}, Object.fromEntries(Object.entries(STRAT).map(([k, v]) => [k, v.name])),
+        { expected: "Expected runs (Ridge)", boosted: "Expected runs (boosting)" });
+      const all = RS.summary.all, W = RS.season_wins, seasonsR = Object.keys(RS.summary).filter((k) => k !== "all");
+      const order = Object.keys(all).sort((a, b) => all[b].mean_actual - all[a].mean_actual);
+      const nCases = all.expected.budgets;
+      $("#rollNote").textContent = "Each of " + seasonsR.length + " seasons (" + seasonsR[0] + "–" + seasonsR[seasonsR.length - 1] + ") uses predictions from models trained only on earlier seasons, at every budget from $5M to $100M in $5M steps (" +
+        nCases + " season-budget cases). Budgets within a season share players, so whole seasons are the honest unit: the sign test asks whether a strategy beat expected-runs picks in more seasons than chance would give.";
+      $("#rollTable").innerHTML = tableHTML([["Picked by"], ["Mean actual RC", 1], ["Worst case", 1], ["Below floor", 1], ["Seasons beating expected", 1], ["Mean gap", 1], ["Sign-test p", 1]],
+        order.map((k) => { const v = all[k], w = W[k];
+          return [NAMES[k] || k, v.mean_actual.toFixed(1), v.worst_actual.toFixed(1), v.below_floor + " of " + v.spots,
+            w ? w.wins + " of " + w.seasons : "–", w ? (w.mean_gap >= 0 ? "+" : "−") + Math.abs(w.mean_gap).toFixed(1) : "–", w ? w.sign_test_p.toFixed(2) : "–"]; }));
+      const gk = order.filter((k) => W[k]);
+      $("#rollGaps").innerHTML = tableHTML([["Season"]].concat(gk.map((k) => [NAMES[k] || k, 1])),
+        seasonsR.map((y) => [y].concat(gk.map((k) => { const g = W[k].gaps[y]; return "<span class='" + (g >= 0 ? "up" : "down") + "'>" + (g >= 0 ? "+" : "−") + Math.abs(g).toFixed(1) + "</span>"; }))));
+      const sig = gk.filter((k) => W[k].sign_test_p < 0.05);
+      $("#rollTake").textContent = sig.length
+        ? "Beat expected-runs picks in significantly more seasons than chance: " + sig.map((k) => NAMES[k] || k).join(", ") + "."
+        : "No strategy beat expected-runs picks in significantly more seasons than chance (every sign-test p ≥ 0.05). With six seasons, only a strategy that wins all six reaches p < 0.05.";
+    }
+    const best = Math.min(...BT.ablation.flatMap((r) => [r.linear, r.boosted]));
+    const mark = (v) => (v === best ? "<b>" + v.toFixed(2) + "</b>" : v.toFixed(2));
+    $("#ablTable").innerHTML = tableHTML([["Set"], ["Features"], ["Count", 1], ["Linear RMSE", 1], ["Boosted RMSE", 1]],
+      BT.ablation.map((r) => [r.id, r.label, r.n_features, mark(r.linear), mark(r.boosted)]));
+    const covRows = [];
+    Object.entries(BT.coverage).forEach(([grp, v]) => {
+      if (grp === "overall") return;
+      Object.entries(v).forEach(([k, c], i) => covRows.push([i === 0 ? grp : "", k, c.rows, pct(c.coverage_pct), pct(c.below_pct), pct(c.above_pct), c.mean_width.toFixed(1)]));
+    });
+    const o = BT.coverage.overall;
+    $("#covTable").innerHTML = tableHTML([["Group"], ["Value"], ["Hitters", 1], ["Inside", 1], ["Below", 1], ["Above", 1], ["Mean width", 1]],
+      [["<b>All</b>", "", o.rows, "<b>" + pct(o.coverage_pct) + "</b>", pct(o.below_pct), pct(o.above_pct), o.mean_width.toFixed(1)]].concat(covRows));
+    const P = BT.population;
+    $("#popNote").textContent = "Scored population: position players with " + P.min_pa + "+ plate appearances who played again the next season. Of " +
+      P.eligible_seasons.toLocaleString() + " eligible player-seasons, " + P.eligible_not_back_next_season.toLocaleString() + " (" + P.eligible_not_back_pct.toFixed(1) +
+      "%) had no next season and can't be scored, so results describe players who stayed in the majors. " +
+      P.position_player_seasons_under_min_pa.toLocaleString() + " position-player seasons fell under the plate-appearance minimum. The table shows error by how many seasons of history a hitter had (counted from 2007, where the data starts).";
+    $("#coldTable").innerHTML = tableHTML([["Seasons of history"], ["Hitters", 1]].concat(names.map((n) => [n, 1])),
+      Object.entries(BT.cold_start).map(([k, c]) => [k, c.rows].concat(names.map((n) => (c[n] === Math.min(...names.map((m) => c[m])) ? "<b>" + c[n].toFixed(2) + "</b>" : c[n].toFixed(2))))));
+  }
+
+  // ---------- boot ----------
+  $("#footer").textContent = "Model backend: " + M.backend + ". Data: Lahman Baseball Database. Hitting only; Lahman has no injury logs. Roster cost uses the target season's salary (a backtest, not a forecast).";
+  function renderAll() {
+    if (tab === "overview") renderOverview();
+    if (tab === "predictions") renderScatter();
+    if (tab === "roster") renderRoster();
+    if (tab === "players") renderPlayers();
+    if (tab === "insights") renderInsights();
+    if (tab === "backtest") renderBacktest();
+    if (window.MB && window.MB.render[tab]) window.MB.render[tab]();
+  }
+  // Shared with tools.js (Compare, What-if, Trade simulator, History tabs).
+  window.MB = { D, $, el, txt, esc, money, fmt1, showTip, hideTip, niceTicks, fillSelect, tableHTML, players, POS, PRIMARY,
+    render: {}, current: () => tab, refresh: () => renderAll() };
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 120); });
+  setTab(tab);
+})();
+</script>
+<script src="tools.js"></script>
+</body>
+</html>

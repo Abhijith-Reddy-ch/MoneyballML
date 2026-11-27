@@ -1,0 +1,17 @@
+# Exact versions that produced the results in README.md. Changing them can change the numbers
+# (an earlier pandas upgrade moved the headline result), so upgrade deliberately and re-run.
+numpy==2.5.2
+pandas==3.1.1
+scikit-learn==1.9.0
+scipy==1.18.1
+shap==0.54.1
+joblib==1.5.3
+# Prediction service
+fastapi==0.141.1
+uvicorn==0.52.4
+pydantic==2.13.4
+# Tests
+pytest==9.1.1
+httpx==0.28.1
+# Optional: XGBoost is used instead of scikit-learn's gradient boosting when installed, which changes
+# the boosted model's results. It is deliberately not listed. MLflow is in requirements-tracking.txt.

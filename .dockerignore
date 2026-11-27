@@ -1,0 +1,7 @@
+# Only moneyballml/, requirements-api.txt and two files from results/ go into the image.
+*
+!moneyballml/
+!requirements-api.txt
+!results/model.joblib
+!results/predictions.csv
+**/__pycache__
