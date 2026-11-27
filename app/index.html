@@ -1131,12 +1131,18 @@ python -m moneyballml.export</pre>
       pickers.sort((a, b) => AN.oracle_share.all[b] - AN.oracle_share.all[a]);
       $("#oracleTable").innerHTML = tableHTML([["Picker"]].concat(seasonsO.map((y) => [y === "all" ? "Pooled" : y, 1])),
         pickers.map((k) => [k].concat(seasonsO.map((y) => (y === "all" ? "<b>" : "") + AN.oracle_share[y][k].toFixed(1) + "%" + (y === "all" ? "</b>" : "")))));
-      const P = AN.prospective;
+      const P = AN.prospective, FP = AN.forecast_pricing, SM = AN.salary_model;
       $("#salaryNote").textContent = "The performance model uses only information from before the predicted season. The roster tests price each player at his salary in the predicted season, which a real front office would not know yet, so they evaluate retrospective, hypothetical selections. " +
         "As a check, players were re-priced at their previous-season salary (league minimum if none; " + AN.prior_salary_known_pct.toFixed(0) + "% had one). Those rosters look better on paper, but their real payroll was a median " +
-        (100 * P.real_payroll_vs_cap.median).toFixed(0) + "% of the cap (90th percentile " + (100 * P.real_payroll_vs_cap.p90).toFixed(0) + "%), because salaries rise. Last season's salary is not a usable cost forecast; a forward-looking version needs a salary model.";
-      $("#salaryTable").innerHTML = tableHTML([["Picker"], ["Actual RC, target-season prices", 1], ["Actual RC, previous-season prices", 1], ["Over the real cap", 1], ["Players in common", 1]],
-        P.summary.slice().sort((a, b) => b.retro_actual - a.retro_actual).map((r) => [r.picker, r.retro_actual.toFixed(1), r.pro_actual.toFixed(1), r.pro_over_cap_pct.toFixed(0) + "% of cases", r.mean_overlap.toFixed(1) + " of 8"]));
+        (100 * P.real_payroll_vs_cap.median).toFixed(0) + "% of the cap (90th percentile " + (100 * P.real_payroll_vs_cap.p90).toFixed(0) + "%), because salaries rise. Last season's salary is not a usable cost forecast. A salary-forecasting model (trained only on earlier seasons) fixes most of this" +
+        (FP ? ": forecast-priced rosters had a median real payroll of " + (100 * FP.real_payroll_vs_cap.median).toFixed(0) + "% of the cap, and " +
+          FP.real_payroll_vs_cap.over_cap_10_pct.toFixed(0) + "% were more than 10% over." : ".") +
+        (SM ? " Salary forecast accuracy, 2011–2016: log RMSE " + SM.pooled.forecast.log_rmse.toFixed(3) + " against " + SM.pooled["previous salary"].log_rmse.toFixed(3) +
+          " for last season's salary; within 25% of actual for " + SM.pooled.forecast.within_25pct.toFixed(0) + "% of hitters." : "");
+      const fpBy = FP ? Object.fromEntries(FP.summary.map((r) => [r.picker, r])) : {};
+      $("#salaryTable").innerHTML = tableHTML([["Picker"], ["Actual RC, known salaries", 1], ["Actual RC, forecast salaries", 1], ["Forecast rosters over cap by >10%", 1], ["Actual RC, last season's salaries", 1], ["Those over cap by >10%", 1]],
+        P.summary.slice().sort((a, b) => b.retro_actual - a.retro_actual).map((r) => { const f = fpBy[r.picker];
+          return [r.picker, r.retro_actual.toFixed(1), f ? f.pro_actual.toFixed(1) : "–", f ? f.pro_over_cap_10_pct.toFixed(0) + "%" : "–", r.pro_actual.toFixed(1), (r.pro_over_cap_10_pct ?? r.pro_over_cap_pct).toFixed(0) + "%"]; }));
       $("#sensTable").innerHTML = tableHTML([["Change"], ["Players kept (of 8)", 1], ["Change in actual RC", 1]],
         AN.sensitivity.summary.map((r) => [r.scenario, r.mean_overlap.toFixed(1), (r.mean_actual_change >= 0 ? "+" : "−") + Math.abs(r.mean_actual_change).toFixed(1)]));
       $("#sensNote").textContent = AN.sensitivity.note;

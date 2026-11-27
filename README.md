@@ -30,8 +30,8 @@ salary-constrained roster decisions?** In this data, they did not reliably do so
    (validated by player group, with confidence intervals) and an exact SHAP explanation, plus aging curves,
    similar-player comparisons and value above positional replacement.
 3. **Decision-making under constraints.** An integer-programming roster optimiser with seven picking strategies
-   (including CVaR), backtested over 120 season-budget cases against a hindsight-optimal oracle, with
-   sensitivity analysis and an explicit treatment of the salary information each experiment uses.
+   (including CVaR), backtested over 120 season-budget cases against a hindsight-optimal oracle, with sensitivity
+   analysis and a salary-forecasting model that makes roster selection use only information available beforehand.
 
 ## Key findings
 1. **Ridge beat Marcel in all six seasons from 2011 to 2016**, with pooled RMSE 23.10 against 25.11, an 8.0%
@@ -46,10 +46,10 @@ salary-constrained roster decisions?** In this data, they did not reliably do so
    strategy beat Ridge's expected-runs picks in more seasons than chance (best: 4 of 6, sign-test p = 0.69), and
    Ridge's own picks reached 77.0% of the oracle roster's actual production, against 78.6% for Marcel's.
    Only picking by traditional stats was consistently worse.
-5. **Roster results depend on salary information that a real decision would not have.** The main roster
-   experiments price players at their target-season salary. Pricing them at the previous season's salary instead
-   produced rosters whose real payroll was a median 133% of the cap, because salaries rise; a forward-looking
-   version would need a salary forecast.
+5. **Forward-looking roster selection needs a salary forecast.** The main roster experiments price players at
+   their target-season salary, which is not known in advance. Pricing them at last season's salary instead produced
+   rosters whose real payroll was a median 133% of the cap. A salary-forecasting model
+   (unbiased, log RMSE 0.418 against 0.633) brings that to 101%, with only 27% of rosters more than 10% over.
 
 ## How the reported numbers fit together
 
@@ -304,16 +304,43 @@ season's 20 budgets of its roster's actual Runs Created divided by the same sum 
 | Ridge | 74.7% | 70.8% | 82.1% | 80.2% | 71.3% | 82.9% | 77.0% |
 | Traditional stats | 77.2% | 69.3% | 78.9% | 78.8% | 62.7% | 79.5% | 74.4% |
 
-### Salary information
+### Salary information and the salary forecast
 - The **performance model** uses only information available before the predicted season.
-- The **roster experiments** price each player at his salary *in the predicted season*, which is not known when a
-  roster is built. They therefore evaluate retrospective, hypothetical selections, not deployable acquisition
-  decisions.
-- **Prospective check:** pricing players at their previous-season salary instead (league minimum when they had
-  none; 83.7% had one) uses only prior information. Those rosters produced more actual runs on paper (Ridge's picks
-  739.4 against 721.8), but their real target-season payroll was a median 133% of the cap (90th percentile 238%),
-  because salaries rise, especially for improving young players. They are not comparable selections, and
-  previous-season salary is not a usable cost forecast. A forward-looking version needs a salary model.
+- The **main roster experiments** price each player at his salary *in the predicted season*, which is not known
+  when a roster is built. They therefore evaluate retrospective, hypothetical selections.
+- To make roster selection forward-looking, `salary.py` **forecasts each hitter's next-season salary** from
+  information available beforehand: last season's salary, service time (seasons since MLB debut, which drives the
+  minimum-salary, arbitration and free-agency phases), age, playing time, performance, position and the next
+  season's league minimum. A gradient boosting model predicts the log change from last season's salary (or the
+  league minimum), so "no change" is the default for players under multi-year contracts. It is evaluated out of
+  time like the performance model: each season 2011-2016 is forecast by a model trained only on earlier seasons.
+
+| Salary forecast, 2011-2016 (2,159 hitters) | Salary model | Last season's salary |
+|---|---|---|
+| log RMSE | **0.418** | 0.633 |
+| mean absolute error | **$1.15M** | $1.23M |
+| within 25% of actual | **63.2%** | 60.2% |
+| median forecast / actual | **1.00** (unbiased) | 0.92 (8% low) |
+| median absolute % error | 17.5% | **15.4%** |
+| arbitration years (4-6 seasons): median abs % error | **21.2%** | 36.1% |
+| pre-arbitration (1-3 seasons): median abs % error | 11.2% | **3.2%** |
+
+The forecast is much better on large misses (above all arbitration raises) and is unbiased. Last season's salary
+has the lower *median* error because it is exactly right whenever a contract does not change, which is common for
+players at the minimum and veterans on multi-year deals.
+
+**Rosters priced with forward-looking costs** (six seasons, 120 season-budget cases), each roster's *real*
+target-season payroll checked against the cap:
+
+| Pricing used to pick the roster | Real payroll, median (% of cap) | 90th percentile | Over the cap | Over by more than 10% |
+|---|---|---|---|---|
+| last season's salary (league minimum if none) | 133% | 238% | 81.5% | 74.0% |
+| **salary forecast** | **101%** | **124%** | **52.5%** | **27.3%** |
+
+With forecast prices, selections are genuinely forward-looking and land close to the cap. Ridge's picks produced
+708.2 actual Runs Created on average against 721.8 with known salaries (keeping
+6.2 of 8 players), the honest cost of not knowing next season's pay. Being over the cap about half the
+time is what an unbiased forecast implies; a real front office would hold back a safety margin.
 
 ### Sensitivity (2016 holdout, expected-runs roster at $10M-$80M)
 
@@ -355,13 +382,13 @@ Download the Lahman Baseball Database (comma-delimited) from https://sabr.org/la
 `Batting.csv`, `People.csv`, `Salaries.csv` and `Fielding.csv` into `data/`.
 
     pip install -r requirements.txt                                # exact versions behind the numbers above (Python 3.12)
-    python -m pytest -q                                            # 28 tests on generated fake data
+    python -m pytest -q                                            # 31 tests on generated fake data
     python -m moneyballml.run --data data                          # holdout model, ranges, SHAP, insights, model bundle (~8 min)
     python -m moneyballml.backtest --data data                     # rolling 2011-2016 backtest, bootstrap, ablation (~20 min)
     python -m moneyballml.compare --data data                      # seven-model comparison (~10 min, after backtest)
     python -m moneyballml.strategies                               # two-season roster strategies (~15 min, after run)
     python -m moneyballml.strategies --rolling                     # six-season roster strategies (~30 min, after backtest)
-    python -m moneyballml.analysis --data data                     # oracle, salaries, sensitivity, coefficients, CIs (~5 min)
+    python -m moneyballml.analysis --data data                     # oracle, salary forecast, sensitivity, CIs (~10 min)
     python -m moneyballml.export                                   # dashboard data
 
 Outputs in `results/`: `metrics.json`, `predictions.csv`, `model.joblib`, `insights.json`, `backtest.json`,
@@ -432,7 +459,8 @@ flowchart TD
     M --> B[backtest.py and compare.py: rolling 2011-2016, bootstrap, ablation, model comparison]
     R --> S[strategies.py: roster strategies incl. CVaR]
     B --> S
-    B --> AN[analysis.py: oracle, salaries, sensitivity, CIs]
+    B --> AN[analysis.py: oracle, salary pricing, sensitivity, CIs]
+    D --> SA[salary.py: salary forecast] --> AN
     S --> AN
     R --> J[model.joblib]
     J --> API[api.py: FastAPI service] --> DK[Docker image]
@@ -454,7 +482,8 @@ flowchart TD
 | `optimize.py` | roster integer programs: expected value and CVaR |
 | `strategies.py` | roster strategy backtests (two seasons and six) |
 | `backtest.py`, `compare.py` | rolling-origin backtest, bootstrap, ablation, model comparison |
-| `analysis.py` | oracle comparison, prospective salaries, sensitivity, Ridge coefficients, coverage CIs |
+| `salary.py` | next-season salary forecasting (out of time) |
+| `analysis.py` | oracle comparison, forward-looking salary pricing, sensitivity, Ridge coefficients, coverage CIs |
 | `serving.py`, `api.py` | model bundle and FastAPI service |
 | `tracking.py` | optional MLflow logging |
 | `export.py` | dashboard data bundle |
@@ -469,8 +498,9 @@ flowchart TD
   it was trained with (`GET /model` shows them).
 
 ## Limitations
-- **Salary:** roster experiments use target-season salaries (see Salary information); they are retrospective and
-  hypothetical. Lahman has salaries for 90% of the scored hitters; the rest cannot be picked.
+- **Salary:** the main roster experiments use target-season salaries and are retrospective; the forecast-priced
+  version is forward-looking but its rosters exceed the cap about half the time. Lahman has salaries for 90% of the
+  scored hitters; the rest cannot be picked. Contract lengths are not in Lahman, which limits the salary model.
 - **No injury or playing-time data:** `games_missed` is a proxy, and the what-if simulator's playing-time
   assumptions are stated on the page.
 - **Survivorship:** only players who appear the following season are scored; 10.6% of eligible player-seasons drop

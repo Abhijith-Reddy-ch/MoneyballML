@@ -9,9 +9,9 @@ Nothing is retrained: everything reuses saved predictions and models. Writes res
    which maximises the runs players ACTUALLY produced under the same budget. The oracle sees the
    future and is not a usable strategy; it is the ceiling.
 2. Prospective salaries: the main roster experiments price players at their target-season salary,
-   which is not known when a roster is built. Here players are priced at their previous-season
-   salary instead (league minimum if they had none), so the whole selection uses only information
-   available beforehand.
+   which is not known when a roster is built. Here players are priced with information available
+   beforehand: their previous-season salary (league minimum if none), and the salary forecast from
+   salary.py. Each roster's real payroll is then checked against the cap.
 3. Sensitivity: how much the chosen roster changes when the cap, the projections or the ranges change.
 4. Ridge coefficients: the largest standardised coefficients of the fitted primary model.
 5. Coverage confidence intervals: Wilson 95% intervals for the 80% ranges' coverage, overall and
@@ -78,11 +78,12 @@ def add_prior_salary(rolling, salaries):
     return df
 
 
-def prospective_rosters(rolling, budgets=BUDGETS):
-    """Compare picking with target-season salaries (retrospective) and previous-season salaries (prospective).
+def prospective_rosters(rolling, budgets=BUDGETS, cost="prior_salary"):
+    """Compare picking with target-season salaries (retrospective) against a prospective cost column:
+    previous-season salaries ("prior_salary") or forecast salaries ("salary_forecast").
 
     Both are scored on actual Runs Created. For prospective rosters we also report the real
-    target-season payroll, which can exceed the cap because salaries change.
+    target-season payroll, which can exceed the cap when the cost estimate is wrong.
     """
     rows = []
     for y, season in rolling.groupby("target_year"):
@@ -90,21 +91,26 @@ def prospective_rosters(rolling, budgets=BUDGETS):
         for b in budgets:
             for col, name in list(PICKERS.items()) + [("target_RC", "Oracle (hindsight)")]:
                 retro = _roster_actual(season, b, col)
-                pro = _roster_actual(season, b, col, cost="prior_salary")
+                pro = _roster_actual(season, b, col, cost=cost)
                 if retro is None or pro is None:
                     continue
                 rows.append(dict(season=int(y), budget=b, picker=name,
                                  retro_actual=retro.target_RC.sum(), pro_actual=pro.target_RC.sum(),
                                  pro_real_payroll=pro.target_salary.sum(), pro_over_cap=bool(pro.target_salary.sum() > b),
+                                 pro_over_cap_10=bool(pro.target_salary.sum() > 1.1 * b), payroll_ratio=pro.target_salary.sum() / b,
                                  overlap=len(set(retro.playerID) & set(pro.playerID))))
     df = pd.DataFrame(rows)
     summary = df.groupby("picker").agg(retro_actual=("retro_actual", "mean"), pro_actual=("pro_actual", "mean"),
                                        pro_over_cap_pct=("pro_over_cap", lambda s: 100 * s.mean()),
+                                       pro_over_cap_10_pct=("pro_over_cap_10", lambda s: 100 * s.mean()),
+                                       median_payroll_ratio=("payroll_ratio", "median"),
                                        mean_overlap=("overlap", "mean"), cases=("overlap", "size"))
     summary["pro_minus_retro"] = summary.pro_actual - summary.retro_actual
     payroll_ratio = (df.pro_real_payroll / df.budget)
-    return dict(summary=summary.round(2).reset_index().to_dict("records"),
-                real_payroll_vs_cap=dict(median=float(payroll_ratio.median()), p90=float(payroll_ratio.quantile(0.9))),
+    return dict(cost=cost, summary=summary.round(2).reset_index().to_dict("records"),
+                real_payroll_vs_cap=dict(median=float(payroll_ratio.median()), p90=float(payroll_ratio.quantile(0.9)),
+                                         over_cap_pct=float(100 * (payroll_ratio > 1).mean()),
+                                         over_cap_10_pct=float(100 * (payroll_ratio > 1.1).mean())),
                 cases=int(len(df) / (len(PICKERS) + 1)))
 
 
@@ -191,6 +197,16 @@ def coverage_with_ci(rolling):
     return out
 
 
+def salary_forecasts(data_dir, years):
+    """Out-of-time salary forecasts for every scored hitter (see salary.py)."""
+    from .data import load
+    from .features import build_panel, hitters
+    from .salary import evaluate, forecast, load_inputs, salary_frame
+    people, salaries = load_inputs(data_dir)
+    fc = forecast(salary_frame(hitters(build_panel(load(data_dir))), people, salaries), years)
+    return fc, evaluate(fc)
+
+
 def load_rolling(data_dir, results_dir):
     rolling = pd.read_csv(Path(results_dir) / "backtest_predictions.csv")
     sal = pd.read_csv(Path(data_dir) / "Salaries.csv")
@@ -209,16 +225,21 @@ def main():
     priced = rolling[rolling.target_salary.notna()]
     print("Oracle share", flush=True)
     orc = oracle_share(priced)
+    print("Salary forecasts", flush=True)
+    fc, salary_eval = salary_forecasts(a.data, sorted(rolling.target_year.unique()))
+    rolling = rolling.merge(fc[["playerID", "target_year", "salary_forecast"]], on=["playerID", "target_year"], how="left")
     print("Prospective salaries", flush=True)
     pro = prospective_rosters(rolling)
+    forecast_pricing = prospective_rosters(rolling, cost="salary_forecast")
     print("Sensitivity", flush=True)
     holdout = pd.read_csv(res / "predictions.csv")
     sens = sensitivity(holdout[holdout.target_year == holdout.target_year.max()])
-    out = dict(oracle_share=orc, prospective=pro, sensitivity=sens,
+    out = dict(oracle_share=orc, prospective=pro, forecast_pricing=forecast_pricing, salary_model=salary_eval, sensitivity=sens,
                ridge=ridge_coefficients(res / "model.joblib"), coverage=coverage_with_ci(rolling),
                prior_salary_known_pct=float(100 * rolling.prior_known.mean()))
     (res / "analysis.json").write_text(json.dumps(out, indent=2))
-    print(json.dumps({"oracle_share_all": orc["all"], "prospective": pro["summary"], "sensitivity": sens["summary"]}, indent=1))
+    print(json.dumps({"salary_model_pooled": salary_eval["pooled"], "previous_salary_pricing": pro["real_payroll_vs_cap"],
+                      "forecast_pricing": forecast_pricing["real_payroll_vs_cap"], "forecast_rosters": forecast_pricing["summary"]}, indent=1))
 
 
 if __name__ == "__main__":

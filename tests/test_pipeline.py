@@ -450,6 +450,43 @@ def test_analysis_pieces_on_fake_data(tmp_path):
     assert cov[0]["group"] == "All players" and cov[0]["n"] == len(rolling)
 
 
+def _salary_inputs(tmp_path, n=120):
+    fake_files(tmp_path, n)
+    people = pd.DataFrame({"playerID": [f"p{i}" for i in range(n)], "debut": [f"{2003 + i % 8}-04-01" for i in range(n)]})
+    return build_panel(load(tmp_path)), people, pd.read_csv(tmp_path / "Salaries.csv")
+
+
+def test_salary_frame_features(tmp_path):
+    from moneyballml.salary import salary_frame
+    panel, people, sal = _salary_inputs(tmp_path)
+    f = salary_frame(panel, people, sal)
+    row = f.iloc[0]
+    assert row.service == row.yearID - (2003 + int(row.playerID[1:]) % 8) + 1
+    assert row.min_next == sal[sal.yearID == row.target_year].salary.min()
+    s = sal.set_index(["playerID", "yearID"]).salary
+    assert row.salary_t == s.get((row.playerID, row.yearID)) and row.target_salary == s.get((row.playerID, row.target_year))
+
+
+def test_salary_forecast_uses_only_earlier_seasons(tmp_path):
+    from moneyballml.salary import forecast, salary_frame
+    panel, people, sal = _salary_inputs(tmp_path)
+    f = salary_frame(panel, people, sal)
+    a = forecast(f, [2014]).set_index("playerID").salary_forecast
+    changed = f.copy()
+    changed.loc[changed.target_year >= 2014, "target_salary"] *= 3  # outcomes of the test season and later
+    b = forecast(changed, [2014]).set_index("playerID").salary_forecast
+    pd.testing.assert_series_equal(a, b)
+
+
+def test_salary_forecast_learns_no_change(tmp_path):
+    from moneyballml.salary import forecast, salary_frame
+    panel, people, sal = _salary_inputs(tmp_path)
+    f = salary_frame(panel, people, sal)
+    f["target_salary"] = f.salary_t  # every contract stays the same
+    fc = forecast(f[f.salary_t.notna()], [2015, 2016])
+    assert np.allclose(fc.salary_forecast, fc.salary_t, rtol=0.02)
+
+
 def test_optimizer_matches_brute_force():
     p = pd.DataFrame(dict(POS=["C"] * 4 + ["SS"] * 4, pred=[9, 7, 5, 2, 8, 6, 4, 1],
                           target_salary=[9, 6, 4, 1, 8, 5, 3, 1]))
