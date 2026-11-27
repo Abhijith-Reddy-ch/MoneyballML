@@ -415,6 +415,41 @@ def test_mlflow_run_is_recorded(tmp_path):
     assert run.data.tags["stage"] == "test"
 
 
+def test_wilson_interval():
+    from moneyballml.analysis import wilson
+    lo, hi = wilson(80, 100)
+    assert lo == pytest.approx(71.1, abs=0.1) and hi == pytest.approx(86.7, abs=0.1)  # standard Wilson 95% values
+    lo, hi = wilson(1915, 2393)
+    assert lo < 80 < hi
+
+
+def test_prior_salary_falls_back_to_league_minimum():
+    from moneyballml.analysis import add_prior_salary
+    rolling = pd.DataFrame(dict(playerID=["a", "b"], target_year=[2016, 2016]))
+    sal = pd.DataFrame(dict(playerID=["a", "c", "a"], yearID=[2015, 2015, 2015], salary=[1_000_000, 500_000, 250_000]))
+    out = add_prior_salary(rolling, sal)
+    assert out.prior_salary.tolist() == [1_250_000, 250_000]  # a: both stints summed; b: 2015 league minimum
+    assert out.prior_known.tolist() == [True, False]
+
+
+def test_analysis_pieces_on_fake_data(tmp_path):
+    from moneyballml.analysis import coverage_with_ci, oracle_share, prospective_rosters, sensitivity
+    from moneyballml.backtest import rolling_origin
+    fake_files(tmp_path)
+    panel = build_panel(load(tmp_path))
+    _, rolling = rolling_origin(panel, years=[2016], grid=[dict(k=10, n_estimators=30, max_depth=2)])
+    rolling["prior_salary"] = rolling.target_salary
+    budgets = [40e6, 60e6]
+    share = oracle_share(rolling, budgets)
+    assert all(0 < v <= 100 + 1e-9 for k, v in share["all"].items() if "Oracle" not in k)  # nobody beats hindsight
+    pro = prospective_rosters(rolling, budgets)
+    assert all(r["mean_overlap"] == 8 for r in pro["summary"])  # same prices -> same rosters
+    sens = sensitivity(rolling, budgets=(40e6,), draws=5)
+    assert {r["scenario"] for r in sens["summary"]} >= {"cap 10% lower", "projections +/-5% noise"}
+    cov = coverage_with_ci(rolling)
+    assert cov[0]["group"] == "All players" and cov[0]["n"] == len(rolling)
+
+
 def test_optimizer_matches_brute_force():
     p = pd.DataFrame(dict(POS=["C"] * 4 + ["SS"] * 4, pred=[9, 7, 5, 2, 8, 6, 4, 1],
                           target_salary=[9, 6, 4, 1, 8, 5, 3, 1]))

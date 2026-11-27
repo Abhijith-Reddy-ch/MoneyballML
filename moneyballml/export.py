@@ -101,12 +101,14 @@ def build(data_dir, results_dir):
         rolling = {k: r[k] for k in ("summary", "season_wins", "budgets", "salary_coverage", "scenarios", "cvar_alpha")}
 
     history = _history(data_dir, res, people, games)
+    an = res / "analysis.json"  # from moneyballml.analysis; optional
+    analysis = json.loads(an.read_text()) if an.exists() else None
     bt = res / "backtest.json"  # from moneyballml.backtest; optional
     return dict(metrics=metrics, players=players, roster_season=int(last), rosters=rosters,
                 strategies=[k for k in STRATEGIES if all(k in r for r in rosters)],
                 strategy_summary=strategy_summary, strategy_info=strategy_info,
                 models=json.loads(models_file.read_text()) if models_file.exists() else None,
-                strategies_rolling=rolling, history=history,
+                strategies_rolling=rolling, history=history, analysis=analysis,
                 backtest=json.loads(bt.read_text()) if bt.exists() else None, insights=insights)
 
 

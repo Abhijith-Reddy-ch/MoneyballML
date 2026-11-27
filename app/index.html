@@ -49,6 +49,12 @@ nav button {
   font: inherit; padding: 10px 14px; cursor: pointer; white-space: nowrap; margin-bottom: -1px;
 }
 nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--s1); font-weight: 600; }
+nav.groups { margin-bottom: 8px; }
+nav.groups button { font-size: 15px; }
+nav.subtabs { border-bottom: 0; margin: 0 0 24px; gap: 6px; flex-wrap: wrap; }
+nav.subtabs button { border: 1px solid var(--border); border-radius: 999px; padding: 5px 14px; font-size: 14px; margin: 0; }
+nav.subtabs button[aria-selected="true"] { background: var(--accent-wash); border-color: transparent; }
+nav.subtabs button[hidden] { display: none; }
 nav button:hover { color: var(--ink); }
 .theme { background: var(--surface); border: 1px solid var(--border); color: var(--ink-2); border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
@@ -128,22 +134,29 @@ tr.in td:first-child::before { content: "+ "; color: var(--good); font-weight: 6
   <header>
     <div>
       <h1>MoneyballML</h1>
-      <p class="sub">Predicting a hitter's next-season Runs Created, and building a roster under a salary cap. MLB 2007&ndash;2016.</p>
+      <p class="sub">Uncertainty-aware player valuation and salary-constrained roster construction. Do better player predictions make better rosters? MLB 2007&ndash;2016.</p>
     </div>
     <button class="theme" id="themeBtn" type="button">Theme: auto</button>
   </header>
 
-  <nav role="tablist">
-    <button role="tab" data-tab="overview" aria-selected="true">Model results</button>
-    <button role="tab" data-tab="predictions" aria-selected="false">Predictions</button>
-    <button role="tab" data-tab="roster" aria-selected="false">Roster builder</button>
-    <button role="tab" data-tab="players" aria-selected="false">Players</button>
-    <button role="tab" data-tab="compare" aria-selected="false">Compare</button>
-    <button role="tab" data-tab="whatif" aria-selected="false">What-if</button>
-    <button role="tab" data-tab="trades" aria-selected="false">Trade simulator</button>
-    <button role="tab" data-tab="history" aria-selected="false">History</button>
-    <button role="tab" data-tab="insights" aria-selected="false">Insights</button>
-    <button role="tab" data-tab="backtest" aria-selected="false">Backtesting</button>
+  <nav class="groups" role="tablist" aria-label="Sections">
+    <button role="tab" data-group="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-group="players" aria-selected="false">Player intelligence</button>
+    <button role="tab" data-group="roster" aria-selected="false">Roster lab</button>
+    <button role="tab" data-group="sim" aria-selected="false">Simulation lab</button>
+    <button role="tab" data-group="research" aria-selected="false">Research</button>
+  </nav>
+  <nav class="subtabs" role="tablist" aria-label="Pages in this section">
+    <button role="tab" data-tab="overview" data-group="overview" aria-selected="true">Model results</button>
+    <button role="tab" data-tab="predictions" data-group="players" aria-selected="false">Predictions</button>
+    <button role="tab" data-tab="players" data-group="players" aria-selected="false">Players</button>
+    <button role="tab" data-tab="compare" data-group="players" aria-selected="false">Compare</button>
+    <button role="tab" data-tab="insights" data-group="players" aria-selected="false">Insights</button>
+    <button role="tab" data-tab="roster" data-group="roster" aria-selected="false">Roster builder</button>
+    <button role="tab" data-tab="whatif" data-group="sim" aria-selected="false">What-if</button>
+    <button role="tab" data-tab="trades" data-group="sim" aria-selected="false">Trade simulator</button>
+    <button role="tab" data-tab="history" data-group="sim" aria-selected="false">History</button>
+    <button role="tab" data-tab="backtest" data-group="research" aria-selected="false">Backtesting</button>
   </nav>
 
   <div id="missing" class="card" hidden>
@@ -437,9 +450,25 @@ python -m moneyballml.export</pre>
         <p class="note">The same rolling seasons, adding feature groups one step at a time. No feature selection or tuning, so only the features change. Every set except E1 includes plate appearances, because the target is a season total.</p>
         <div class="table-wrap"><table id="ablTable"></table></div>
       </div>
+      <div class="card" id="oracleCard" hidden>
+        <h2>How close to the best possible roster?</h2>
+        <p class="note">The oracle roster maximises the runs players actually produced, under the same budget and positions. It uses future outcomes, so no real strategy could pick it; it marks the ceiling. Each share is a picker's actual Runs Created summed over a season's 20 budgets ($5M&ndash;$100M), divided by the oracle's.</p>
+        <div class="table-wrap"><table id="oracleTable"></table></div>
+      </div>
+      <div class="card" id="salaryCard" hidden>
+        <h2>What salary information do the roster tests use?</h2>
+        <p class="callout" id="salaryNote"></p>
+        <div class="table-wrap" style="margin-top:12px"><table id="salaryTable"></table></div>
+      </div>
+      <div class="card" id="sensCard" hidden>
+        <h2>How sensitive is the chosen roster?</h2>
+        <p class="note">2016, expected-runs roster at budgets from $10M to $80M. "Players kept" counts how many of the 8 stay when the assumption changes.</p>
+        <div class="table-wrap"><table id="sensTable"></table></div>
+        <p class="note" id="sensNote" style="margin-top:12px"></p>
+      </div>
       <div class="card">
         <h2>Are the 80% ranges honest?</h2>
-        <p class="note">Share of actual results inside each player's calibrated range, by group. The target is 80%, with 10% below and 10% above.</p>
+        <p class="note">Share of actual results inside each player's calibrated range, by group, with Wilson 95% confidence intervals where available. The target is 80%, with 10% below and 10% above. Groups whose interval excludes 80% are flagged.</p>
         <div class="table-wrap"><table id="covTable"></table></div>
       </div>
       <div class="card">
@@ -530,14 +559,24 @@ python -m moneyballml.export</pre>
   // ---------- tabs ----------
   let tab = "overview";
   try { const h = location.hash.slice(1); if (["overview", "predictions", "roster", "players", "compare", "whatif", "trades", "history", "insights", "backtest"].includes(h)) tab = h; } catch (e) {}
+  const groupOf = {};
+  document.querySelectorAll("nav.subtabs button").forEach((b) => (groupOf[b.dataset.tab] = b.dataset.group));
   function setTab(t) {
     tab = t;
-    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+    const g = groupOf[t];
+    document.querySelectorAll("nav.groups button").forEach((b) => b.setAttribute("aria-selected", b.dataset.group === g));
+    const subs = [...document.querySelectorAll("nav.subtabs button")];
+    subs.forEach((b) => { b.setAttribute("aria-selected", b.dataset.tab === t); b.hidden = b.dataset.group !== g; });
+    document.querySelector("nav.subtabs").hidden = subs.filter((b) => !b.hidden).length < 2;
     document.querySelectorAll("section").forEach((s) => (s.hidden = s.id !== t));
     try { history.replaceState(null, "", "#" + t); } catch (e) {}
     renderAll();
   }
-  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+  document.querySelectorAll("nav.subtabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+  document.querySelectorAll("nav.groups button").forEach((b) => b.addEventListener("click", () => {
+    const first = document.querySelector('nav.subtabs button[data-group="' + b.dataset.group + '"]');
+    if (first) setTab(first.dataset.tab);
+  }));
   addEventListener("hashchange", () => {
     const h = location.hash.slice(1);
     if (h !== tab && ["overview", "predictions", "roster", "players", "compare", "whatif", "trades", "history", "insights", "backtest"].includes(h)) setTab(h);
@@ -593,6 +632,13 @@ python -m moneyballml.export</pre>
     if (iv.coverage_pct != null) parts.push("The 80% prediction ranges" +
       (iv.calibration_season ? ", calibrated on the " + iv.calibration_season + " season," : "") + " contained " + iv.coverage_pct.toFixed(0) +
       "% of actual results; " + iv.below_pct.toFixed(0) + "% fell below the range and " + iv.above_pct.toFixed(0) + "% above it.");
+    const RSo = D.strategies_rolling, ANo = D.analysis;
+    if (RSo && RSo.season_wins) {
+      const best = Math.max(...Object.values(RSo.season_wins).map((w) => w.wins));
+      parts.push("The research finding: better player predictions did not reliably produce better rosters. Over six seasons, no roster strategy beat the model's own picks in more seasons than chance (best " +
+        best + " of 6)" + (ANo && ANo.oracle_share ? ", and every method reached only " + Math.round(Math.min(...Object.entries(ANo.oracle_share.all).filter(([k]) => !k.startsWith("Oracle")).map(([, v]) => v))) + "–" +
+        Math.round(Math.max(...Object.entries(ANo.oracle_share.all).filter(([k]) => !k.startsWith("Oracle")).map(([, v]) => v))) + "% of the hindsight-optimal roster" : "") + ". See Research.");
+    }
     $("#takeaway").textContent = parts.join(" ");
     $("#tuned").textContent = (P === "Ridge" ? "Ridge uses all " + M.primary_features.length + " engineered features (alpha " + M.ridge_alpha + "). The boosted model, which shapes the 80% ranges, " : "Tuning ") +
       "kept these " + M.best_params.k + " (" + M.best_params.n_estimators + " trees, depth " + M.best_params.max_depth + ").";
@@ -1070,8 +1116,33 @@ python -m moneyballml.export</pre>
       if (grp === "overall") return;
       Object.entries(v).forEach(([k, c], i) => covRows.push([i === 0 ? grp : "", k, c.rows, pct(c.coverage_pct), pct(c.below_pct), pct(c.above_pct), c.mean_width.toFixed(1)]));
     });
+    const AN = D.analysis;
+    if (AN && AN.coverage) {
+      let last = "";
+      $("#covTable").innerHTML = tableHTML([["Group"], ["Value"], ["Hitters", 1], ["Inside", 1], ["95% CI", 1], ["Below", 1], ["Above", 1], [""]],
+        AN.coverage.map((c) => { const g = c.group === last ? "" : c.group; last = c.group;
+          return [g, c.value === "all" ? "" : c.value, c.n.toLocaleString(), (c.group === "All players" ? "<b>" : "") + pct(c.coverage_pct) + (c.group === "All players" ? "</b>" : ""),
+            c.ci_low.toFixed(1) + "–" + c.ci_high.toFixed(1), pct(c.below_pct), pct(c.above_pct),
+            c.target_inside_ci ? "" : "<span class='chip'>" + (c.coverage_pct < 80 ? "under-covers" : "too wide") + "</span>"]; }));
+    }
+    $("#oracleCard").hidden = $("#salaryCard").hidden = $("#sensCard").hidden = !(AN && AN.oracle_share);
+    if (AN && AN.oracle_share) {
+      const seasonsO = Object.keys(AN.oracle_share), pickers = Object.keys(AN.oracle_share.all).filter((k) => !k.startsWith("Oracle"));
+      pickers.sort((a, b) => AN.oracle_share.all[b] - AN.oracle_share.all[a]);
+      $("#oracleTable").innerHTML = tableHTML([["Picker"]].concat(seasonsO.map((y) => [y === "all" ? "Pooled" : y, 1])),
+        pickers.map((k) => [k].concat(seasonsO.map((y) => (y === "all" ? "<b>" : "") + AN.oracle_share[y][k].toFixed(1) + "%" + (y === "all" ? "</b>" : "")))));
+      const P = AN.prospective;
+      $("#salaryNote").textContent = "The performance model uses only information from before the predicted season. The roster tests price each player at his salary in the predicted season, which a real front office would not know yet, so they evaluate retrospective, hypothetical selections. " +
+        "As a check, players were re-priced at their previous-season salary (league minimum if none; " + AN.prior_salary_known_pct.toFixed(0) + "% had one). Those rosters look better on paper, but their real payroll was a median " +
+        (100 * P.real_payroll_vs_cap.median).toFixed(0) + "% of the cap (90th percentile " + (100 * P.real_payroll_vs_cap.p90).toFixed(0) + "%), because salaries rise. Last season's salary is not a usable cost forecast; a forward-looking version needs a salary model.";
+      $("#salaryTable").innerHTML = tableHTML([["Picker"], ["Actual RC, target-season prices", 1], ["Actual RC, previous-season prices", 1], ["Over the real cap", 1], ["Players in common", 1]],
+        P.summary.slice().sort((a, b) => b.retro_actual - a.retro_actual).map((r) => [r.picker, r.retro_actual.toFixed(1), r.pro_actual.toFixed(1), r.pro_over_cap_pct.toFixed(0) + "% of cases", r.mean_overlap.toFixed(1) + " of 8"]));
+      $("#sensTable").innerHTML = tableHTML([["Change"], ["Players kept (of 8)", 1], ["Change in actual RC", 1]],
+        AN.sensitivity.summary.map((r) => [r.scenario, r.mean_overlap.toFixed(1), (r.mean_actual_change >= 0 ? "+" : "−") + Math.abs(r.mean_actual_change).toFixed(1)]));
+      $("#sensNote").textContent = AN.sensitivity.note;
+    }
     const o = BT.coverage.overall;
-    $("#covTable").innerHTML = tableHTML([["Group"], ["Value"], ["Hitters", 1], ["Inside", 1], ["Below", 1], ["Above", 1], ["Mean width", 1]],
+    if (!(AN && AN.coverage)) $("#covTable").innerHTML = tableHTML([["Group"], ["Value"], ["Hitters", 1], ["Inside", 1], ["Below", 1], ["Above", 1], ["Mean width", 1]],
       [["<b>All</b>", "", o.rows, "<b>" + pct(o.coverage_pct) + "</b>", pct(o.below_pct), pct(o.above_pct), o.mean_width.toFixed(1)]].concat(covRows));
     const P = BT.population;
     $("#popNote").textContent = "Scored population: position players with " + P.min_pa + "+ plate appearances who played again the next season. Of " +
