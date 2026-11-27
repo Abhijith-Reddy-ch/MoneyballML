@@ -291,7 +291,14 @@ The image serves the trained model; it does not contain the Lahman data.
     docker run --rm -p 8000:8000 moneyballml
 
 It installs only the run-time libraries (`requirements-api.txt`), at the versions the model was trained with,
-and runs as a non-root user with a health check.
+and runs as a non-root user with a health check. Verified with Docker 29.6.2: the image (674 MB) builds,
+Docker's health check reports healthy, and `/predict` inside the container returns the same 2016 projection for
+Mike Trout as the pipeline (114.1922 Runs Created).
+
+On Windows, Docker Desktop needs WSL 2 (`wsl --install` in an administrator terminal, then restart). If Docker
+Desktop fails to start with "remove ...\Docker\run\dockerInference: The file cannot be accessed by the system"
+(or the same error for `docker-secrets-engine\engine.sock`), a stale socket file was left behind by a forced
+shutdown: quit Docker Desktop, rename `%LOCALAPPDATA%\Docker\run` (for example to `run.old`) and start it again.
 
 ## Experiment tracking (MLflow)
 Add `--mlflow` to `moneyballml.run`, `moneyballml.backtest` or `moneyballml.compare` to record the run's settings,
